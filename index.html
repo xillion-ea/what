@@ -289,9 +289,9 @@
     </header>
 
     <div class="levels">
-      <button type="button" id="btn-beginner" class="level-btn active">初級（中学単語）</button>
-      <button type="button" id="btn-intermediate" class="level-btn">中級（高校単語）</button>
-      <button type="button" id="btn-advanced" class="level-btn">上級（ビジネス英語）</button>
+      <button type="button" id="btn-beginner" class="level-btn active" onclick="appSetLevel('beginner')">初級（中学単語）</button>
+      <button type="button" id="btn-intermediate" class="level-btn" onclick="appSetLevel('intermediate')">中級（高校単語）</button>
+      <button type="button" id="btn-advanced" class="level-btn" onclick="appSetLevel('advanced')">上級（ビジネス英語）</button>
     </div>
 
     <div class="card">
@@ -305,17 +305,17 @@
       <textarea id="answer-input" placeholder="例: It is a hot drink that I often have in the morning."></textarea>
 
       <div class="actions">
-        <button type="button" id="btn-judge" class="primary">判定する</button>
-        <button type="button" id="btn-hint" class="secondary">ヒントを見る</button>
-        <button type="button" id="btn-next" class="secondary">次の問題へ</button>
+        <button type="button" id="btn-judge" class="primary" onclick="appJudge()">判定する</button>
+        <button type="button" id="btn-hint" class="secondary" onclick="appHint()">ヒントを見る</button>
+        <button type="button" id="btn-next" class="secondary" onclick="appNext()">次の問題へ</button>
       </div>
       <div id="warn-msg" class="warn"></div>
 
       <div class="jp-helper">
         <div class="jp-helper-title">💡 英単語ヒント（日本語で入力すると英単語が出ます）</div>
         <div class="jp-input-row">
-          <input type="text" id="jp-search-input" class="jp-input" placeholder="例：合意、締め切り、予算、交渉、苦い..." />
-          <button type="button" id="btn-jp-search" class="jp-search-btn">英訳する</button>
+          <input type="text" id="jp-search-input" class="jp-input" placeholder="例：合意、締め切り、予算、交渉、苦い..." onkeydown="if(event.key==='Enter'){event.preventDefault();appSearchJp();}" />
+          <button type="button" id="btn-jp-search" class="jp-search-btn" onclick="appSearchJp()">英訳する</button>
         </div>
         <div id="jp-results" class="jp-results">
           <span style="font-size:0.8rem; color:#64748b;">※出てきた英単語ボタンをクリックすると上の回答欄に入ります</span>
@@ -346,369 +346,456 @@
   </div>
 
   <script>
-    (function () {
-      const WORDS = {
-        beginner: [
-          {
-            word: "coffee",
-            keywords: ["drink", "hot", "dark", "black", "bitter", "morning", "beans", "wake", "cup"],
-            hint: "It is a hot drink that ...",
-            sample: "It is a hot drink that I often have in the morning.",
-            tip: "「It is a [飲み物・食べ物・道具] that 〜」の形にすると、英語らしい定義になります。"
-          },
-          {
-            word: "umbrella",
-            keywords: ["tool", "rain", "rains", "wet", "head", "hold", "open"],
-            hint: "It is a tool that I use when ...",
-            sample: "It is a tool that I use when it rains.",
-            tip: "「雨の日に使う道具」のように、用途を入れると伝わりやすくなります。"
-          },
-          {
-            word: "train",
-            keywords: ["vehicle", "long", "station", "track", "tracks", "ride", "people"],
-            hint: "It is a vehicle that ...",
-            sample: "It is a long vehicle that carries many people.",
-            tip: "乗り物は vehicle や thing と言い換えることができます。"
-          },
-          {
-            word: "library",
-            keywords: ["place", "book", "books", "read", "borrow", "quiet", "study"],
-            hint: "It is a place where I can ...",
-            sample: "It is a quiet place where I can read books.",
-            tip: "場所を説明するときは「It is a place where 〜」が便利です。"
-          }
-        ],
-        intermediate: [
-          {
-            word: "schedule",
-            keywords: ["plan", "time", "times", "date", "happen", "show", "shows", "work"],
-            hint: "It is a plan that shows ...",
-            sample: "It is a plan that shows when things happen.",
-            tip: "目に見えない言葉は plan や idea、situation などの抽象名詞で受けると説明しやすくなります。"
-          },
-          {
-            word: "culture",
-            keywords: ["way", "life", "tradition", "traditions", "country", "people", "share"],
-            hint: "It is the way of life that ...",
-            sample: "It is the way of life and traditions that people share.",
-            tip: "「人々や国が共有する暮らし方や伝統」と言い換えると自然です。"
-          },
-          {
-            word: "memory",
-            keywords: ["past", "remember", "mind", "brain", "think", "forget", "old"],
-            hint: "It is something from the past that ...",
-            sample: "It is something from the past that I remember.",
-            tip: "「過去の出来事で覚えているもの」とシンプルに表現できます。"
-          },
-          {
-            word: "habit",
-            keywords: ["every", "day", "daily", "often", "always", "usually", "do", "action"],
-            hint: "It is something that I do ...",
-            sample: "It is something that I do every day without thinking.",
-            tip: "普段の習慣は「毎日〜すること」と言い換えると分かりやすくなります。"
-          }
-        ],
-        advanced: [
-          {
-            word: "consensus",
-            keywords: ["agreement", "agree", "group", "team", "members", "decision", "opinion"],
-            hint: "It is a general agreement that ...",
-            sample: "It is a general agreement that most members of a group accept.",
-            tip: "「グループの多くのメンバーが受け入れる全体的な合意」と言い換えるとビジネスらしくなります。"
-          },
-          {
-            word: "deadline",
-            keywords: ["time", "date", "last", "finish", "complete", "submit", "project", "task"],
-            hint: "It is the latest time or date when ...",
-            sample: "It is the latest time or date when a task must be finished.",
-            tip: "「仕事を終わらせなければならない最終日時（the latest time or date when...）」で表現できます。"
-          },
-          {
-            word: "budget",
-            keywords: ["money", "plan", "spend", "cost", "costs", "company", "limit", "financial"],
-            hint: "It is a plan for how much money ...",
-            sample: "It is a plan for how much money a team can spend.",
-            tip: "「どれだけお金を使えるかの計画（a plan for how much money...）」と説明すると明確です。"
-          },
-          {
-            word: "negotiation",
-            keywords: ["talk", "discussion", "discuss", "deal", "price", "terms", "agree", "sides"],
-            hint: "It is a discussion between people who ...",
-            sample: "It is a discussion between two sides trying to reach a deal.",
-            tip: "「取引や条件に合意しようとする当事者同士の話し合い」と表現できます。"
-          },
-          {
-            word: "stakeholder",
-            keywords: ["person", "people", "company", "project", "interest", "affected", "investor", "customer"],
-            hint: "It is a person or group that has ...",
-            sample: "It is a person or group that has an interest in a project or business.",
-            tip: "「事業やプロジェクトに関心や影響を持つ人や組織」と言い換えると自然です。"
-          },
-          {
-            word: "strategy",
-            keywords: ["plan", "goal", "goals", "long", "term", "achieve", "succeed", "competition"],
-            hint: "It is a long-term plan to ...",
-            sample: "It is a long-term plan designed to achieve important goals.",
-            tip: "単なる計画（plan）に「重要な目標を達成するための（to achieve important goals）」を添えると戦略になります。"
-          },
-          {
-            word: "productivity",
-            keywords: ["work", "time", "result", "results", "output", "efficient", "efficiency", "produce"],
-            hint: "It is how much work is produced ...",
-            sample: "It is how much useful work is produced in a certain time.",
-            tip: "「一定の時間にどれだけの成果を生み出すか」という効率の概念で説明できます。"
-          },
-          {
-            word: "proposal",
-            keywords: ["idea", "plan", "suggest", "suggestion", "offer", "client", "project", "document"],
-            hint: "It is a formal plan or suggestion that ...",
-            sample: "It is a formal plan or suggestion that you present to others.",
-            tip: "「他者や取引先に提示する公式な案・提案」と表現するとビジネス文脈に合います。"
-          }
-        ]
-      };
+    const WORDS = {
+      beginner: [
+        {
+          word: "coffee",
+          keywords: ["drink", "hot", "dark", "black", "bitter", "morning", "beans", "wake", "cup"],
+          hint: "It is a hot drink that ...",
+          sample: "It is a hot drink that I often have in the morning.",
+          tip: "「It is a [飲み物・食べ物・道具] that 〜」の形にすると、英語らしい定義になります。"
+        },
+        {
+          word: "umbrella",
+          keywords: ["tool", "rain", "rains", "wet", "head", "hold", "open"],
+          hint: "It is a tool that I use when ...",
+          sample: "It is a tool that I use when it rains.",
+          tip: "「雨の日に使う道具」のように、用途を入れると伝わりやすくなります。"
+        },
+        {
+          word: "train",
+          keywords: ["vehicle", "long", "station", "track", "tracks", "ride", "people"],
+          hint: "It is a vehicle that ...",
+          sample: "It is a long vehicle that carries many people.",
+          tip: "乗り物は vehicle や thing と言い換えることができます。"
+        },
+        {
+          word: "library",
+          keywords: ["place", "book", "books", "read", "borrow", "quiet", "study"],
+          hint: "It is a place where I can ...",
+          sample: "It is a quiet place where I can read books.",
+          tip: "場所を説明するときは「It is a place where 〜」が便利です。"
+        }
+      ],
+      intermediate: [
+        {
+          word: "schedule",
+          keywords: ["plan", "time", "times", "date", "happen", "show", "shows", "work"],
+          hint: "It is a plan that shows ...",
+          sample: "It is a plan that shows when things happen.",
+          tip: "目に見えない言葉は plan や idea、situation などの抽象名詞で受けると説明しやすくなります。"
+        },
+        {
+          word: "culture",
+          keywords: ["way", "life", "tradition", "traditions", "country", "people", "share"],
+          hint: "It is the way of life that ...",
+          sample: "It is the way of life and traditions that people share.",
+          tip: "「人々や国が共有する暮らし方や伝統」と言い換えると自然です。"
+        },
+        {
+          word: "memory",
+          keywords: ["past", "remember", "mind", "brain", "think", "forget", "old"],
+          hint: "It is something from the past that ...",
+          sample: "It is something from the past that I remember.",
+          tip: "「過去の出来事で覚えているもの」とシンプルに表現できます。"
+        },
+        {
+          word: "habit",
+          keywords: ["every", "day", "daily", "often", "always", "usually", "do", "action"],
+          hint: "It is something that I do ...",
+          sample: "It is something that I do every day without thinking.",
+          tip: "普段の習慣は「毎日〜すること」と言い換えると分かりやすくなります。"
+        }
+      ],
+      advanced: [
+        {
+          word: "consensus",
+          keywords: ["agreement", "agree", "group", "team", "members", "decision", "opinion"],
+          hint: "It is a general agreement that ...",
+          sample: "It is a general agreement that most members of a group accept.",
+          tip: "「グループの多くのメンバーが受け入れる全体的な合意」と言い換えるとビジネスらしくなります。"
+        },
+        {
+          word: "deadline",
+          keywords: ["time", "date", "last", "finish", "complete", "submit", "project", "task"],
+          hint: "It is the latest time or date when ...",
+          sample: "It is the latest time or date when a task must be finished.",
+          tip: "「仕事を終わらせなければならない最終日時（the latest time or date when...）」で表現できます。"
+        },
+        {
+          word: "budget",
+          keywords: ["money", "plan", "spend", "cost", "costs", "company", "limit", "financial"],
+          hint: "It is a plan for how much money ...",
+          sample: "It is a plan for how much money a team can spend.",
+          tip: "「どれだけお金を使えるかの計画（a plan for how much money...）」と説明すると明確です。"
+        },
+        {
+          word: "negotiation",
+          keywords: ["talk", "discussion", "discuss", "deal", "price", "terms", "agree", "sides"],
+          hint: "It is a discussion between people who ...",
+          sample: "It is a discussion between two sides trying to reach a deal.",
+          tip: "「取引や条件に合意しようとする当事者同士の話し合い」と表現できます。"
+        },
+        {
+          word: "stakeholder",
+          keywords: ["person", "people", "company", "project", "interest", "affected", "investor", "customer"],
+          hint: "It is a person or group that has ...",
+          sample: "It is a person or group that has an interest in a project or business.",
+          tip: "「事業やプロジェクトに関心や影響を持つ人や組織」と言い換えると自然です。"
+        },
+        {
+          word: "strategy",
+          keywords: ["plan", "goal", "goals", "long", "term", "achieve", "succeed", "competition"],
+          hint: "It is a long-term plan to ...",
+          sample: "It is a long-term plan designed to achieve important goals.",
+          tip: "単なる計画（plan）に「重要な目標を達成するための（to achieve important goals）」を添えると戦略になります。"
+        },
+        {
+          word: "productivity",
+          keywords: ["work", "time", "result", "results", "output", "efficient", "efficiency", "produce"],
+          hint: "It is how much work is produced ...",
+          sample: "It is how much useful work is produced in a certain time.",
+          tip: "「一定の時間にどれだけの成果を生み出すか」という効率の概念で説明できます。"
+        },
+        {
+          word: "proposal",
+          keywords: ["idea", "plan", "suggest", "suggestion", "offer", "client", "project", "document"],
+          hint: "It is a formal plan or suggestion that ...",
+          sample: "It is a formal plan or suggestion that you present to others.",
+          tip: "「他者や取引先に提示する公式な案・提案」と表現するとビジネス文脈に合います。"
+        }
+      ]
+    };
 
-      const SPELLING_FIXES = {
-        colo: "color",
-        colur: "color",
-        balck: "black",
-        blak: "black",
-        beter: "bitter",
-        bittter: "bitter",
-        drnik: "drink",
-        dirnk: "drink",
-        mornig: "morning",
-        morining: "morning",
-        moring: "morning",
-        usuallly: "usually",
-        usualy: "usually",
-        everday: "everyday / every day",
-        umbella: "umbrella",
-        umbrela: "umbrella",
-        tran: "train",
-        libary: "library",
-        libray: "library",
-        schedual: "schedule",
-        scedule: "schedule",
-        cultre: "culture",
-        cultrue: "culture",
-        memroy: "memory",
-        memery: "memory",
-        habbit: "habit",
-        rember: "remember",
-        remeber: "remember",
-        beacuse: "because",
-        becuase: "because",
-        whne: "when",
-        woudl: "would",
-        shoudl: "should",
-        peopel: "people",
-        poeple: "people",
-        freind: "friend",
-        frend: "friend",
-        watr: "water",
-        wather: "water",
-        consenus: "consensus",
-        concensus: "consensus",
-        dedline: "deadline",
-        deadine: "deadline",
-        budjet: "budget",
-        buget: "budget",
-        negotation: "negotiation",
-        negotiaton: "negotiation",
-        stakeholer: "stakeholder",
-        stratergy: "strategy",
-        stratagy: "strategy",
-        productivty: "productivity",
-        proposl: "proposal",
-        propasal: "proposal"
-      };
+    const SPELLING_FIXES = {
+      colo: "color",
+      colur: "color",
+      balck: "black",
+      blak: "black",
+      beter: "bitter",
+      bittter: "bitter",
+      drnik: "drink",
+      dirnk: "drink",
+      mornig: "morning",
+      morining: "morning",
+      moring: "morning",
+      usuallly: "usually",
+      usualy: "usually",
+      everday: "everyday / every day",
+      umbella: "umbrella",
+      umbrela: "umbrella",
+      tran: "train",
+      libary: "library",
+      libray: "library",
+      schedual: "schedule",
+      scedule: "schedule",
+      cultre: "culture",
+      cultrue: "culture",
+      memroy: "memory",
+      memery: "memory",
+      habbit: "habit",
+      rember: "remember",
+      remeber: "remember",
+      beacuse: "because",
+      becuase: "because",
+      whne: "when",
+      woudl: "would",
+      shoudl: "should",
+      peopel: "people",
+      poeple: "people",
+      freind: "friend",
+      frend: "friend",
+      watr: "water",
+      wather: "water",
+      consenus: "consensus",
+      concensus: "consensus",
+      dedline: "deadline",
+      deadine: "deadline",
+      budjet: "budget",
+      buget: "budget",
+      negotation: "negotiation",
+      negotiaton: "negotiation",
+      stakeholer: "stakeholder",
+      stratergy: "strategy",
+      stratagy: "strategy",
+      productivty: "productivity",
+      proposl: "proposal",
+      propasal: "proposal"
+    };
 
-      const JP_DICT = [
-        { jp: "飲み物", en: "drink" },
-        { jp: "食べ物", en: "food" },
-        { jp: "食事", en: "meal" },
-        { jp: "道具", en: "tool" },
-        { jp: "機械", en: "machine" },
-        { jp: "乗り物", en: "vehicle" },
-        { jp: "場所", en: "place" },
-        { jp: "建物", en: "building" },
-        { jp: "もの・こと", en: "something" },
-        { jp: "計画・予定", en: "plan" },
-        { jp: "考え・アイデア", en: "idea" },
-        { jp: "気持ち・感情", en: "feeling" },
-        { jp: "状況", en: "situation" },
-        { jp: "行動", en: "action" },
-        { jp: "方法", en: "way" },
-        { jp: "伝統", en: "tradition" },
-        { jp: "過去", en: "the past" },
-        { jp: "時間", en: "time" },
-        { jp: "人々", en: "people" },
-        { jp: "合意", en: "agreement" },
-        { jp: "決定", en: "decision" },
-        { jp: "締め切り・期限", en: "deadline" },
-        { jp: "提出する", en: "submit" },
-        { jp: "完了する・終える", en: "complete / finish" },
-        { jp: "予算・お金", en: "budget / money" },
-        { jp: "使う・費やす", en: "spend" },
-        { jp: "費用・コスト", en: "cost" },
-        { jp: "交渉・話し合い", en: "negotiation / discussion" },
-        { jp: "取引・契約", en: "deal" },
-        { jp: "条件", en: "terms" },
-        { jp: "関係者・顧客", en: "stakeholder / client" },
-        { jp: "利害・関心", en: "interest" },
-        { jp: "戦略・長期計画", en: "strategy / long-term plan" },
-        { jp: "目標を達成する", en: "achieve a goal" },
-        { jp: "生産性・効率", en: "productivity / efficiency" },
-        { jp: "成果・出力", en: "output / result" },
-        { jp: "提案・提示する", en: "proposal / present" },
-        { jp: "苦い", en: "bitter" },
-        { jp: "甘い", en: "sweet" },
-        { jp: "酸っぱい", en: "sour" },
-        { jp: "辛い", en: "spicy" },
-        { jp: "熱い・温かい", en: "hot" },
-        { jp: "冷たい", en: "cold" },
-        { jp: "黒い・暗い", en: "dark" },
-        { jp: "静かな", en: "quiet" },
-        { jp: "長い", en: "long" },
-        { jp: "小さい", en: "small" },
-        { jp: "大きい", en: "big" },
-        { jp: "使う", en: "use" },
-        { jp: "飲む", en: "drink" },
-        { jp: "食べる", en: "eat" },
-        { jp: "持つ・運ぶ", en: "carry" },
-        { jp: "読む", en: "read" },
-        { jp: "借りる", en: "borrow" },
-        { jp: "乗る", en: "ride" },
-        { jp: "濡れる", en: "get wet" },
-        { jp: "起きる", en: "wake up" },
-        { jp: "覚えている", en: "remember" },
-        { jp: "共有する", en: "share" },
-        { jp: "起こる", en: "happen" },
-        { jp: "見せる", en: "show" },
-        { jp: "朝に", en: "in the morning" },
-        { jp: "毎日", en: "every day" }
-      ];
+    const JP_DICT = [
+      { jp: "飲み物", en: "drink" },
+      { jp: "食べ物", en: "food" },
+      { jp: "食事", en: "meal" },
+      { jp: "道具", en: "tool" },
+      { jp: "機械", en: "machine" },
+      { jp: "乗り物", en: "vehicle" },
+      { jp: "場所", en: "place" },
+      { jp: "建物", en: "building" },
+      { jp: "もの・こと", en: "something" },
+      { jp: "計画・予定", en: "plan" },
+      { jp: "考え・アイデア", en: "idea" },
+      { jp: "気持ち・感情", en: "feeling" },
+      { jp: "状況", en: "situation" },
+      { jp: "行動", en: "action" },
+      { jp: "方法", en: "way" },
+      { jp: "伝統", en: "tradition" },
+      { jp: "過去", en: "the past" },
+      { jp: "時間", en: "time" },
+      { jp: "人々", en: "people" },
+      { jp: "合意", en: "agreement" },
+      { jp: "決定", en: "decision" },
+      { jp: "締め切り・期限", en: "deadline" },
+      { jp: "提出する", en: "submit" },
+      { jp: "完了する・終える", en: "complete / finish" },
+      { jp: "予算・お金", en: "budget / money" },
+      { jp: "使う・費やす", en: "spend" },
+      { jp: "費用・コスト", en: "cost" },
+      { jp: "交渉・話し合い", en: "negotiation / discussion" },
+      { jp: "取引・契約", en: "deal" },
+      { jp: "条件", en: "terms" },
+      { jp: "関係者・顧客", en: "stakeholder / client" },
+      { jp: "利害・関心", en: "interest" },
+      { jp: "戦略・長期計画", en: "strategy / long-term plan" },
+      { jp: "目標を達成する", en: "achieve a goal" },
+      { jp: "生産性・効率", en: "productivity / efficiency" },
+      { jp: "成果・出力", en: "output / result" },
+      { jp: "提案・提示する", en: "proposal / present" },
+      { jp: "苦い", en: "bitter" },
+      { jp: "甘い", en: "sweet" },
+      { jp: "酸っぱい", en: "sour" },
+      { jp: "辛い", en: "spicy" },
+      { jp: "熱い・温かい", en: "hot" },
+      { jp: "冷たい", en: "cold" },
+      { jp: "黒い・暗い", en: "dark" },
+      { jp: "静かな", en: "quiet" },
+      { jp: "長い", en: "long" },
+      { jp: "小さい", en: "small" },
+      { jp: "大きい", en: "big" },
+      { jp: "使う", en: "use" },
+      { jp: "飲む", en: "drink" },
+      { jp: "食べる", en: "eat" },
+      { jp: "持つ・運ぶ", en: "carry" },
+      { jp: "読む", en: "read" },
+      { jp: "借りる", en: "borrow" },
+      { jp: "乗る", en: "ride" },
+      { jp: "濡れる", en: "get wet" },
+      { jp: "起きる", en: "wake up" },
+      { jp: "覚えている", en: "remember" },
+      { jp: "共有する", en: "share" },
+      { jp: "起こる", en: "happen" },
+      { jp: "見せる", en: "show" },
+      { jp: "朝に", en: "in the morning" },
+      { jp: "毎日", en: "every day" }
+    ];
 
-      let currentLevel = "beginner";
-      let currentIdx = 0;
-      let streak = 0;
-      let total = 0;
-      let jpTimer = null;
+    let currentLevel = "beginner";
+    let currentIdx = 0;
+    let streak = 0;
+    let total = 0;
 
-      function getCurrentItem() {
-        const list = WORDS[currentLevel];
-        return list[currentIdx % list.length];
+    function getCurrentItem() {
+      const list = WORDS[currentLevel];
+      return list[currentIdx % list.length];
+    }
+
+    function renderQuestion() {
+      const item = getCurrentItem();
+      document.getElementById("target-word").textContent = item.word;
+      document.getElementById("answer-input").value = "";
+      document.getElementById("warn-msg").textContent = "";
+      document.getElementById("result-box").classList.remove("show");
+    }
+
+    window.appSetLevel = function (level) {
+      currentLevel = level;
+      currentIdx = 0;
+      document.getElementById("btn-beginner").classList.toggle("active", level === "beginner");
+      document.getElementById("btn-intermediate").classList.toggle("active", level === "intermediate");
+      document.getElementById("btn-advanced").classList.toggle("active", level === "advanced");
+      renderQuestion();
+    };
+
+    window.appHint = function () {
+      const item = getCurrentItem();
+      document.getElementById("warn-msg").textContent = "ヒント: " + item.hint;
+    };
+
+    window.appNext = function () {
+      currentIdx += 1;
+      renderQuestion();
+    };
+
+    function insertWordToAnswer(word) {
+      const textarea = document.getElementById("answer-input");
+      const current = textarea.value;
+      const needsSpace = current.length > 0 && !current.endsWith(" ");
+      const cleanWord = word.split(" / ")[0];
+      textarea.value = current + (needsSpace ? " " : "") + cleanWord + " ";
+      textarea.focus();
+    }
+
+    function addWordChip(enText, jpText, targetWord) {
+      const container = document.getElementById("jp-results");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "word-chip";
+
+      const isForbidden = enText.toLowerCase().includes(targetWord.toLowerCase());
+      if (isForbidden) {
+        btn.style.borderColor = "#f87171";
+        btn.style.color = "#fecaca";
+        btn.textContent = enText + " (" + jpText + " / ※お題と同じためNG)";
+      } else {
+        btn.textContent = enText + " (" + jpText + ")";
+        btn.onclick = function () {
+          insertWordToAnswer(enText);
+        };
+      }
+      container.appendChild(btn);
+    }
+
+    window.appSearchJp = async function () {
+      const inputEl = document.getElementById("jp-search-input");
+      const container = document.getElementById("jp-results");
+      const query = inputEl.value.trim();
+      const targetWord = getCurrentItem().word;
+
+      if (!query) {
+        container.innerHTML = '<span style="font-size:0.8rem; color:#64748b;">※出てきた英単語ボタンをクリックすると上の回答欄に入ります</span>';
+        return;
       }
 
-      function renderQuestion() {
-        const item = getCurrentItem();
-        document.getElementById("target-word").textContent = item.word;
-        document.getElementById("answer-input").value = "";
-        document.getElementById("warn-msg").textContent = "";
-        document.getElementById("result-box").classList.remove("show");
+      const matches = JP_DICT.filter(function (item) {
+        return item.jp.indexOf(query) !== -1;
+      });
+
+      if (matches.length > 0) {
+        container.innerHTML = "";
+        matches.slice(0, 6).forEach(function (m) {
+          addWordChip(m.en, m.jp, targetWord);
+        });
+        return;
       }
 
-      function setLevel(level) {
-        currentLevel = level;
-        currentIdx = 0;
-        document.getElementById("btn-beginner").classList.toggle("active", level === "beginner");
-        document.getElementById("btn-intermediate").classList.toggle("active", level === "intermediate");
-        document.getElementById("btn-advanced").classList.toggle("active", level === "advanced");
-        renderQuestion();
-      }
+      container.innerHTML = '<span style="font-size:0.85rem; color:#38bdf8;">英単語を検索中...</span>';
+      try {
+        const url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(query) + "&langpair=ja|en";
+        const res = await fetch(url);
+        const data = await res.json();
+        const translated = ((data && data.responseData && data.responseData.translatedText) || "")
+          .trim()
+          .replace(/[.!?]+$/, "");
 
-      function showHint() {
-        const item = getCurrentItem();
-        document.getElementById("warn-msg").textContent = "ヒント: " + item.hint;
-      }
-
-      function insertWordToAnswer(word) {
-        const textarea = document.getElementById("answer-input");
-        const current = textarea.value;
-        const needsSpace = current.length > 0 && !current.endsWith(" ");
-        const cleanWord = word.split(" / ")[0];
-        textarea.value = current + (needsSpace ? " " : "") + cleanWord + " ";
-        textarea.focus();
-      }
-
-      function addWordChip(enText, jpText, targetWord) {
-        const container = document.getElementById("jp-results");
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "word-chip";
-
-        const isForbidden = enText.toLowerCase().includes(targetWord.toLowerCase());
-        if (isForbidden) {
-          btn.style.borderColor = "#f87171";
-          btn.style.color = "#fecaca";
-          btn.textContent = enText + " (" + jpText + " / ※お題と同じためNG)";
+        container.innerHTML = "";
+        if (translated) {
+          addWordChip(translated, query, targetWord);
         } else {
-          btn.textContent = enText + " (" + jpText + ")";
-          btn.addEventListener("click", function () {
-            insertWordToAnswer(enText);
+          container.innerHTML = '<span style="font-size:0.85rem; color:#94a3b8;">候補が見つかりませんでした。</span>';
+        }
+      } catch (err) {
+        container.innerHTML = '<span style="font-size:0.85rem; color:#fca5a5;">通信に失敗しました。</span>';
+      }
+    };
+
+    function checkMistakes(input) {
+      const notes = [];
+      const tokens = input.toLowerCase().replace(/[^a-z']/g, " ").split(/\s+/).filter(Boolean);
+      const checkedWrong = new Set();
+
+      tokens.forEach(function (tok) {
+        if (SPELLING_FIXES[tok] && !checkedWrong.has(tok)) {
+          checkedWrong.add(tok);
+          notes.push({
+            label: "「" + tok + "」のスペル",
+            fix: SPELLING_FIXES[tok],
+            reason: "つづりの間違いがあります。"
           });
         }
-        container.appendChild(btn);
+      });
+
+      if (/[.!?][A-Za-z]/.test(input)) {
+        notes.push({
+          label: "ピリオド後のスペース",
+          fix: "ピリオド（.）の後ろに半角スペースを1つ空ける",
+          reason: "文と文の間はスペースを入れると読みやすくなります（例: bitter. The color...）。"
+        });
       }
 
-      async function searchJpWord() {
-        const inputEl = document.getElementById("jp-search-input");
-        const container = document.getElementById("jp-results");
-        const query = inputEl.value.trim();
-        const targetWord = getCurrentItem().word;
-
-        if (!query) {
-          container.innerHTML = '<span style="font-size:0.8rem; color:#64748b;">※出てきた英単語ボタンをクリックすると上の回答欄に入ります</span>';
-          return;
-        }
-
-        const matches = JP_DICT.filter(function (item) {
-          return item.jp.indexOf(query) !== -1;
+      if (/\ba\s+(apple|orange|egg|umbrella|idea|important|easy)\b/i.test(input)) {
+        notes.push({
+          label: "冠詞「a」",
+          fix: "an",
+          reason: "後ろの単語が母音の発音で始まる場合は「an」を使います。"
         });
-
-        if (matches.length > 0) {
-          container.innerHTML = "";
-          matches.slice(0, 6).forEach(function (m) {
-            addWordChip(m.en, m.jp, targetWord);
-          });
-          return;
-        }
-
-        container.innerHTML = '<span style="font-size:0.85rem; color:#38bdf8;">英単語を検索中...</span>';
-        try {
-          const url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(query) + "&langpair=ja|en";
-          const res = await fetch(url);
-          const data = await res.json();
-          const translated = ((data && data.responseData && data.responseData.translatedText) || "")
-            .trim()
-            .replace(/[.!?]+$/, "");
-
-          container.innerHTML = "";
-          if (translated) {
-            addWordChip(translated, query, targetWord);
-          } else {
-            container.innerHTML = '<span style="font-size:0.85rem; color:#94a3b8;">候補が見つかりませんでした。</span>';
-          }
-        } catch (err) {
-          container.innerHTML = '<span style="font-size:0.85rem; color:#fca5a5;">通信に失敗しました。</span>';
-        }
       }
 
-      function checkMistakes(input) {
-        const notes = [];
-        const tokens = input.toLowerCase().replace(/[^a-z']/g, " ").split(/\s+/).filter(Boolean);
-        const checkedWrong = new Set();
-
-        tokens.forEach(function (tok) {
-          if (SPELLING_FIXES[tok] && !checkedWrong.has(tok)) {
-            checkedWrong.add(tok);
-            notes.push({
-              label: "「" + tok + "」のスペル",
-              fix: SPELLING_FIXES[tok],
-              reason: "つづりの間違いがあります。"
-            });
-          }
+      if (/^[a-z]/.test(input)) {
+        notes.push({
+          label: "文頭の1文字目",
+          fix: "大文字にする",
+          reason: "文の最初は通常、大文字で始めます。"
         });
+      }
 
-        if (/[.!?
+      return notes;
+    }
+
+    function calculateScore(item, input, errorCount) {
+      const words = input.toLowerCase().replace(/[^a-z\s]/g, " ").trim().split(/\s+/).filter(Boolean);
+      const wordCount = words.length;
+
+      if (wordCount < 3) {
+        return Math.min(55, 30 + wordCount * 10);
+      }
+
+      let score = 60;
+      score += Math.min(15, (wordCount - 2) * 3);
+
+      const lowerInput = input.toLowerCase();
+      if (/^it\s+is\b/.test(lowerInput) || /^this\s+is\b/.test(lowerInput)) score += 5;
+      if (/\b(that|which|where|when|who)\b/.test(lowerInput)) score += 5;
+
+      const matched = (item.keywords || []).filter(function (kw) {
+        return words.indexOf(kw) !== -1;
+      });
+      score += Math.min(15, matched.length * 5);
+      score = Math.max(60, score - errorCount * 5);
+
+      return Math.min(100, score);
+    }
+
+    window.appJudge = function () {
+      const item = getCurrentItem();
+      const input = document.getElementById("answer-input").value.trim();
+      const warnEl = document.getElementById("warn-msg");
+      warnEl.textContent = "";
+
+      if (!input) {
+        warnEl.textContent = "英語で説明を入力してください。";
+        return;
+      }
+
+      if (input.toLowerCase().indexOf(item.word.toLowerCase()) !== -1) {
+        warnEl.textContent = "お題の単語「" + item.word + "」が含まれています。別の言葉で説明してみましょう。";
+        return;
+      }
+
+      const mistakes = checkMistakes(input);
+      const wordCount = input.split(/\s+/).length;
+      const passed = wordCount >= 3;
+      const score = calculateScore(item, input, mistakes.length);
+
+      if (passed) {
+        streak += 1;
+        total += 1;
+      } else {
+        streak = 0;
+      }
+
+      document.getElementById("streak").textContent = streak;
+      document.getElementById("total").textContent = total;
+
+      const badge = document.getElementById("score-badge");
+      badge.textContent = "スコア: " + score + "点";
+      badge.classList.toggle("low",
