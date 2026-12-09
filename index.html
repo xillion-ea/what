@@ -703,4 +703,157 @@
           notes.push({
             label: "ピリオド後のスペース",
             fix: "ピリオド（.）の後ろに半角スペースを1つ空ける",
-            reason: "文と文の間はスペースを入れると
+            reason: "文と文の間はスペースを入れると読みやすくなります（例: bitter. The color...）。"
+          });
+        }
+
+        if (/\ba\s+(apple|orange|egg|umbrella|idea|important|easy)\b/i.test(input)) {
+          notes.push({
+            label: "冠詞「a」",
+            fix: "an",
+            reason: "後ろの単語が母音の発音で始まる場合は「an」を使います。"
+          });
+        }
+
+        if (/^[a-z]/.test(input)) {
+          notes.push({
+            label: "文頭の1文字目",
+            fix: "大文字にする",
+            reason: "文の最初は通常、大文字で始めます。"
+          });
+        }
+
+        return notes;
+      }
+
+      function calculateScore(item, input, errorCount) {
+        const words = input.toLowerCase().replace(/[^a-z\s]/g, " ").trim().split(/\s+/).filter(Boolean);
+        const wordCount = words.length;
+
+        if (wordCount < 3) {
+          return Math.min(55, 30 + wordCount * 10);
+        }
+
+        let score = 60;
+        score += Math.min(15, (wordCount - 2) * 3);
+
+        const lowerInput = input.toLowerCase();
+        if (/^it\s+is\b/.test(lowerInput) || /^this\s+is\b/.test(lowerInput)) score += 5;
+        if (/\b(that|which|where|when|who)\b/.test(lowerInput)) score += 5;
+
+        const matched = (item.keywords || []).filter(function (kw) {
+          return words.indexOf(kw) !== -1;
+        });
+        score += Math.min(15, matched.length * 5);
+        score = Math.max(60, score - errorCount * 5);
+
+        return Math.min(100, score);
+      }
+
+      function judgeAnswer() {
+        const item = getCurrentItem();
+        const input = document.getElementById("answer-input").value.trim();
+        const warnEl = document.getElementById("warn-msg");
+        warnEl.textContent = "";
+
+        if (!input) {
+          warnEl.textContent = "英語で説明を入力してください。";
+          return;
+        }
+
+        if (input.toLowerCase().indexOf(item.word.toLowerCase()) !== -1) {
+          warnEl.textContent = "お題の単語「" + item.word + "」が含まれています。別の言葉で説明してみましょう。";
+          return;
+        }
+
+        const mistakes = checkMistakes(input);
+        const wordCount = input.split(/\s+/).length;
+        const passed = wordCount >= 3;
+        const score = calculateScore(item, input, mistakes.length);
+
+        if (passed) {
+          streak += 1;
+          total += 1;
+        } else {
+          streak = 0;
+        }
+
+        document.getElementById("streak").textContent = streak;
+        document.getElementById("total").textContent = total;
+
+        const badge = document.getElementById("score-badge");
+        badge.textContent = "スコア: " + score + "点";
+        badge.classList.toggle("low", !passed);
+
+        let comment = "（意味が伝わる形になっています）";
+        if (score >= 90) comment = "（とても分かりやすく自然な定義です！）";
+        else if (score >= 75) comment = "（しっかり伝わります！）";
+        else if (!passed) comment = "（もう少し詳しく書いてみましょう・3語以上が目安）";
+
+        document.getElementById("judge-status").textContent = (passed ? "OK " : "TRY AGAIN ") + comment;
+        document.getElementById("user-answer-display").textContent = input;
+
+        const corrBox = document.getElementById("correction-box");
+        const corrTitle = document.getElementById("correction-title");
+        const corrContent = document.getElementById("correction-content");
+
+        if (mistakes.length > 0) {
+          corrBox.className = "correction-box has-error";
+          corrTitle.textContent = "⚠️ 間違いの指摘・正しい表現";
+          const ul = document.createElement("ul");
+          ul.className = "correction-list";
+          mistakes.forEach(function (m) {
+            const li = document.createElement("li");
+            li.innerHTML =
+              "<strong>" + m.label + "</strong> → 正しくは <span class=\"correct-word\">" + m.fix + "</span>（" + m.reason + "）";
+            ul.appendChild(li);
+          });
+          corrContent.innerHTML = "";
+          corrContent.appendChild(ul);
+        } else {
+          corrBox.className = "correction-box no-error";
+          corrTitle.textContent = "✅ 単語・文法チェック";
+          corrContent.textContent = "スペルや句読点などの目立った間違いはありません！";
+        }
+
+        document.getElementById("natural-example").textContent = item.sample;
+        document.getElementById("tip-text").textContent = item.tip;
+        document.getElementById("result-box").classList.add("show");
+      }
+
+      function nextQuestion() {
+        currentIdx += 1;
+        renderQuestion();
+      }
+
+      document.getElementById("btn-beginner").addEventListener("click", function () {
+        setLevel("beginner");
+      });
+      document.getElementById("btn-intermediate").addEventListener("click", function () {
+        setLevel("intermediate");
+      });
+      document.getElementById("btn-advanced").addEventListener("click", function () {
+        setLevel("advanced");
+      });
+      document.getElementById("btn-judge").addEventListener("click", judgeAnswer);
+      document.getElementById("btn-hint").addEventListener("click", showHint);
+      document.getElementById("btn-next").addEventListener("click", nextQuestion);
+      document.getElementById("btn-jp-search").addEventListener("click", searchJpWord);
+
+      document.getElementById("jp-search-input").addEventListener("input", function () {
+        clearTimeout(jpTimer);
+        jpTimer = setTimeout(searchJpWord, 350);
+      });
+
+      document.getElementById("jp-search-input").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          searchJpWord();
+        }
+      });
+
+      renderQuestion();
+    })();
+  </script>
+</body>
+</html>
