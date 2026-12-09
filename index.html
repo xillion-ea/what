@@ -117,6 +117,79 @@
       font-size: 0.9rem;
       cursor: pointer;
     }
+    .warn {
+      color: #fca5a5;
+      font-weight: bold;
+      margin-top: 10px;
+      font-size: 0.9rem;
+    }
+    /* 日本語→英単語ヒントボックス */
+    .jp-helper {
+      margin-top: 16px;
+      padding: 14px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+    }
+    .jp-helper-title {
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #38bdf8;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .jp-input-row {
+      display: flex;
+      gap: 8px;
+    }
+    .jp-input {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 0.95rem;
+    }
+    .jp-input:focus {
+      outline: 2px solid #38bdf8;
+      border-color: transparent;
+    }
+    .jp-results {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .word-chip {
+      background: #1e293b;
+      border: 1px solid #38bdf8;
+      color: #e0f2fe;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .word-chip:hover {
+      background: #0284c7;
+      color: #ffffff;
+    }
+    .word-chip span {
+      color: #94a3b8;
+      font-size: 0.78rem;
+      margin-left: 4px;
+    }
+    .ext-link {
+      font-size: 0.82rem;
+      color: #94a3b8;
+      text-decoration: underline;
+      margin-left: 4px;
+    }
+    /* 判定結果ボックス */
     .result-box {
       display: none;
       background: #0f172a;
@@ -139,10 +212,9 @@
       font-weight: bold;
       font-size: 1.05rem;
     }
-    .warn {
-      color: #fca5a5;
-      font-weight: bold;
-      margin-top: 8px;
+    .tip {
+      font-size: 0.92rem;
+      color: #e2e8f0;
     }
   </style>
 </head>
@@ -169,6 +241,7 @@
     <div class="card">
       <label for="answer-input" style="display:block; margin-bottom:8px; font-weight:bold;">あなたの英語での説明</label>
       <textarea id="answer-input" placeholder="例: It is a hot drink that I often have in the morning."></textarea>
+
       <div class="actions">
         <button class="primary" onclick="judgeAnswer()">判定する</button>
         <button class="secondary" onclick="showHint()">ヒントを見る</button>
@@ -176,6 +249,24 @@
       </div>
       <div id="warn-msg" class="warn"></div>
 
+      <!-- 日本語→英単語ヒント欄 -->
+      <div class="jp-helper">
+        <div class="jp-helper-title">💡 英単語ヒント（日本語で入力すると英単語が出ます）</div>
+        <div class="jp-input-row">
+          <input
+            type="text"
+            id="jp-search-input"
+            class="jp-input"
+            placeholder="例：飲み物、道具、濡れる、計画、共有する..."
+            oninput="searchJpWord()"
+          />
+        </div>
+        <div id="jp-results" class="jp-results">
+          <span style="font-size:0.8rem; color:#64748b;">※出てきた英単語をクリックすると上の回答欄に挿入できます</span>
+        </div>
+      </div>
+
+      <!-- 判定結果 -->
       <div id="result-box" class="result-box">
         <div><strong>判定：</strong><span id="judge-status"></span></div>
         <div class="label">あなたの回答</div>
@@ -183,7 +274,7 @@
         <div class="label">より自然な表現の例</div>
         <div id="natural-example" class="natural"></div>
         <div class="label">ワンポイント</div>
-        <div id="tip-text"></div>
+        <div id="tip-text" class="tip"></div>
       </div>
     </div>
   </div>
@@ -244,6 +335,63 @@
       ]
     };
 
+    // 日本語→英単語ヒント辞書（定義ゲームで頻出のカテゴリー・動詞・形容詞）
+    const JP_DICT = [
+      // カテゴリー名詞
+      { jp: "飲み物", en: "drink", note: "飲料全般" },
+      { jp: "食べ物", en: "food", note: "食品・食事" },
+      { jp: "食事", en: "meal", note: "朝昼晩の食事" },
+      { jp: "道具", en: "tool", note: "手に持って使う道具" },
+      { jp: "機械", en: "machine", note: "装置・マシン" },
+      { jp: "乗り物", en: "vehicle", note: "車・電車・自転車など" },
+      { jp: "場所", en: "place", note: "施設・スポット" },
+      { jp: "建物", en: "building", note: "ビル・施設" },
+      { jp: "もの・こと", en: "something", note: "万能な言い換え" },
+      { jp: "計画", en: "plan", note: "予定・プラン" },
+      { jp: "予定", en: "plan", note: "スケジュール" },
+      { jp: "考え・アイデア", en: "idea", note: "思いつき・概念" },
+      { jp: "気持ち・感情", en: "feeling", note: "感覚・心情" },
+      { jp: "状況", en: "situation", note: "場面・状態" },
+      { jp: "行動", en: "action", note: "動き・行為" },
+      { jp: "方法・やり方", en: "way", note: "手段・方法" },
+      { jp: "暮らし方・生活様式", en: "way of life", note: "文化などの説明に" },
+      { jp: "伝統", en: "tradition", note: "昔からの習わし" },
+      { jp: "過去", en: "the past", note: "昔の出来事" },
+      { jp: "時間", en: "time", note: "時刻・期間" },
+      { jp: "人々", en: "people", note: "多くの人" },
+      { jp: "自然", en: "nature", note: "自然環境" },
+      // よく使う動詞
+      { jp: "使う", en: "use", note: "〜を利用する" },
+      { jp: "飲む", en: "drink / have", note: "コーヒー等を飲む" },
+      { jp: "食べる", en: "eat / have", note: "食事をとる" },
+      { jp: "持つ・運ぶ", en: "carry / hold", note: "持ち歩く・手に持つ" },
+      { jp: "読む", en: "read", note: "本などを読む" },
+      { jp: "借りる", en: "borrow", note: "無料で借りる" },
+      { jp: "乗る", en: "ride / take", note: "自転車や電車に乗る" },
+      { jp: "濡れる", en: "get wet", note: "雨などで濡れる" },
+      { jp: "雨が降る", en: "rain", note: "when it rains" },
+      { jp: "起きる・目覚める", en: "wake up", note: "朝起きる" },
+      { jp: "覚えている", en: "remember", note: "記憶している" },
+      { jp: "共有する", en: "share", note: "みんなで持つ" },
+      { jp: "起こる", en: "happen", note: "出来事が起きる" },
+      { jp: "見せる・示す", en: "show", note: "情報を示す" },
+      { jp: "作る", en: "make", note: "生み出す" },
+      { jp: "助ける", en: "help", note: "役に立つ" },
+      { jp: "考える", en: "think", note: "思う・思考する" },
+      // よく使う形容詞・表現
+      { jp: "熱い・温かい", en: "hot / warm", note: "温度が高い" },
+      { jp: "冷たい", en: "cold", note: "温度が低い" },
+      { jp: "暗い・黒い", en: "dark", note: "色が濃い" },
+      { jp: "静かな", en: "quiet", note: "音がしない" },
+      { jp: "長い", en: "long", note: "長さ・時間" },
+      { jp: "小さい", en: "small", note: "サイズが小さい" },
+      { jp: "大きい", en: "big / large", note: "サイズが大きい" },
+      { jp: "重要な・大切な", en: "important", note: "大事な" },
+      { jp: "毎日", en: "every day", note: "日常的に" },
+      { jp: "朝に", en: "in the morning", note: "午前中に" },
+      { jp: "〜せずに", en: "without", note: "without thinking 等" }
+    ];
+
     let currentLevel = "beginner";
     let currentIdx = 0;
     let streak = 0;
@@ -273,6 +421,58 @@
     function showHint() {
       const item = getCurrentItem();
       document.getElementById("warn-msg").textContent = "ヒント: " + item.hint;
+    }
+
+    // 日本語→英単語検索＆クリック挿入
+    function searchJpWord() {
+      const query = document.getElementById("jp-search-input").value.trim();
+      const container = document.getElementById("jp-results");
+      const currentTarget = getCurrentItem().word.toLowerCase();
+
+      if (!query) {
+        container.innerHTML = '<span style="font-size:0.8rem; color:#64748b;">※出てきた英単語をクリックすると上の回答欄に挿入できます</span>';
+        return;
+      }
+
+      const matches = JP_DICT.filter(entry =>
+        entry.jp.includes(query) || entry.note.includes(query)
+      );
+
+      if (matches.length === 0) {
+        const googleTranslateUrl = `https://translate.google.co.jp/?sl=ja&tl=en&text=${encodeURIComponent(query)}&op=translate`;
+        container.innerHTML = `
+          <span style="font-size:0.85rem; color:#94a3b8;">内蔵辞書にありませんでした：</span>
+          <a href="${googleTranslateUrl}" target="_blank" rel="noopener noreferrer" class="ext-link">
+            「${escapeHtml(query)}」をGoogle翻訳で調べる ↗
+          </a>
+        `;
+        return;
+      }
+
+      container.innerHTML = "";
+      matches.slice(0, 6).forEach(item => {
+        const isForbidden = item.en.toLowerCase().includes(currentTarget);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "word-chip";
+        if (isForbidden) {
+          btn.style.borderColor = "#f87171";
+          btn.style.color = "#fecaca";
+          btn.innerHTML = `${escapeHtml(item.en)} <span>(※お題と同じためNG)</span>`;
+        } else {
+          btn.innerHTML = `${escapeHtml(item.en)} <span>(${escapeHtml(item.jp)})</span>`;
+          btn.onclick = () => insertWordToAnswer(item.en.split(" / ")[0]);
+        }
+        container.appendChild(btn);
+      });
+    }
+
+    function insertWordToAnswer(word) {
+      const textarea = document.getElementById("answer-input");
+      const current = textarea.value;
+      const needsSpace = current.length > 0 && !current.endsWith(" ");
+      textarea.value = current + (needsSpace ? " " : "") + word + " ";
+      textarea.focus();
     }
 
     function judgeAnswer() {
@@ -316,6 +516,15 @@
     function nextQuestion() {
       currentIdx += 1;
       renderQuestion();
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
     }
 
     renderQuestion();
