@@ -300,4 +300,463 @@
       <div class="jp-helper">
         <div class="jp-helper-title">💡 英単語ヒント（日本語で入力すると英単語が出ます）</div>
         <div class="jp-input-row">
-          <input type="text" id="jp-search-
+          <input type="text" id="jp-search-input" class="jp-input" placeholder="例：苦い、飲み物、道具、濡れる、計画..." />
+          <button type="button" id="btn-jp-search" class="jp-search-btn">英訳する</button>
+        </div>
+        <div id="jp-results" class="jp-results">
+          <span style="font-size:0.8rem; color:#64748b;">※出てきた英単語ボタンをクリックすると上の回答欄に入ります</span>
+        </div>
+      </div>
+
+      <div id="result-box" class="result-box">
+        <div class="judge-header">
+          <div><strong>判定：</strong><span id="judge-status"></span></div>
+          <div id="score-badge" class="score-badge">スコア: 0点</div>
+        </div>
+
+        <div class="label">あなたの回答</div>
+        <div id="user-answer-display" class="user-ans-text"></div>
+
+        <div id="correction-box" class="correction-box no-error">
+          <div id="correction-title" class="correction-title">✅ 単語・文法チェック</div>
+          <div id="correction-content"></div>
+        </div>
+
+        <div class="label">より自然な表現の例</div>
+        <div id="natural-example" class="natural"></div>
+
+        <div class="label">ワンポイント</div>
+        <div id="tip-text" class="tip"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const WORDS = {
+        beginner: [
+          {
+            word: "coffee",
+            keywords: ["drink", "hot", "dark", "black", "bitter", "morning", "beans", "wake", "cup"],
+            hint: "It is a hot drink that ...",
+            sample: "It is a hot drink that I often have in the morning.",
+            tip: "「It is a [飲み物・食べ物・道具] that 〜」の形にすると、英語らしい定義になります。"
+          },
+          {
+            word: "umbrella",
+            keywords: ["tool", "rain", "rains", "wet", "head", "hold", "open"],
+            hint: "It is a tool that I use when ...",
+            sample: "It is a tool that I use when it rains.",
+            tip: "「雨の日に使う道具」のように、用途を入れると伝わりやすくなります。"
+          },
+          {
+            word: "train",
+            keywords: ["vehicle", "long", "station", "track", "tracks", "ride", "people"],
+            hint: "It is a vehicle that ...",
+            sample: "It is a long vehicle that carries many people.",
+            tip: "乗り物は vehicle や thing と言い換えることができます。"
+          },
+          {
+            word: "library",
+            keywords: ["place", "book", "books", "read", "borrow", "quiet", "study"],
+            hint: "It is a place where I can ...",
+            sample: "It is a quiet place where I can read books.",
+            tip: "場所を説明するときは「It is a place where 〜」が便利です。"
+          }
+        ],
+        intermediate: [
+          {
+            word: "schedule",
+            keywords: ["plan", "time", "times", "date", "happen", "show", "shows", "work"],
+            hint: "It is a plan that shows ...",
+            sample: "It is a plan that shows when things happen.",
+            tip: "目に見えない言葉は plan や idea、situation などの抽象名詞で受けると説明しやすくなります。"
+          },
+          {
+            word: "culture",
+            keywords: ["way", "life", "tradition", "traditions", "country", "people", "share"],
+            hint: "It is the way of life that ...",
+            sample: "It is the way of life and traditions that people share.",
+            tip: "「人々や国が共有する暮らし方や伝統」と言い換えると自然です。"
+          },
+          {
+            word: "memory",
+            keywords: ["past", "remember", "mind", "brain", "think", "forget", "old"],
+            hint: "It is something from the past that ...",
+            sample: "It is something from the past that I remember.",
+            tip: "「過去の出来事で覚えているもの」とシンプルに表現できます。"
+          },
+          {
+            word: "habit",
+            keywords: ["every", "day", "daily", "often", "always", "usually", "do", "action"],
+            hint: "It is something that I do ...",
+            sample: "It is something that I do every day without thinking.",
+            tip: "普段の習慣は「毎日〜すること」と言い換えると分かりやすくなります。"
+          }
+        ]
+      };
+
+      const SPELLING_FIXES = {
+        colo: "color",
+        colur: "color",
+        balck: "black",
+        blak: "black",
+        beter: "bitter",
+        bittter: "bitter",
+        drnik: "drink",
+        dirnk: "drink",
+        mornig: "morning",
+        morining: "morning",
+        moring: "morning",
+        usuallly: "usually",
+        usualy: "usually",
+        everday: "everyday / every day",
+        umbella: "umbrella",
+        umbrela: "umbrella",
+        tran: "train",
+        libary: "library",
+        libray: "library",
+        schedual: "schedule",
+        scedule: "schedule",
+        cultre: "culture",
+        cultrue: "culture",
+        memroy: "memory",
+        memery: "memory",
+        habbit: "habit",
+        rember: "remember",
+        remeber: "remember",
+        beacuse: "because",
+        becuase: "because",
+        whne: "when",
+        woudl: "would",
+        shoudl: "should",
+        peopel: "people",
+        poeple: "people",
+        freind: "friend",
+        frend: "friend",
+        watr: "water",
+        wather: "water"
+      };
+
+      const JP_DICT = [
+        { jp: "飲み物", en: "drink" },
+        { jp: "食べ物", en: "food" },
+        { jp: "食事", en: "meal" },
+        { jp: "道具", en: "tool" },
+        { jp: "機械", en: "machine" },
+        { jp: "乗り物", en: "vehicle" },
+        { jp: "場所", en: "place" },
+        { jp: "建物", en: "building" },
+        { jp: "もの・こと", en: "something" },
+        { jp: "計画・予定", en: "plan" },
+        { jp: "考え・アイデア", en: "idea" },
+        { jp: "気持ち・感情", en: "feeling" },
+        { jp: "状況", en: "situation" },
+        { jp: "行動", en: "action" },
+        { jp: "方法", en: "way" },
+        { jp: "伝統", en: "tradition" },
+        { jp: "過去", en: "the past" },
+        { jp: "時間", en: "time" },
+        { jp: "人々", en: "people" },
+        { jp: "苦い", en: "bitter" },
+        { jp: "甘い", en: "sweet" },
+        { jp: "酸っぱい", en: "sour" },
+        { jp: "辛い", en: "spicy" },
+        { jp: "熱い・温かい", en: "hot" },
+        { jp: "冷たい", en: "cold" },
+        { jp: "黒い・暗い", en: "dark" },
+        { jp: "静かな", en: "quiet" },
+        { jp: "長い", en: "long" },
+        { jp: "小さい", en: "small" },
+        { jp: "大きい", en: "big" },
+        { jp: "使う", en: "use" },
+        { jp: "飲む", en: "drink" },
+        { jp: "食べる", en: "eat" },
+        { jp: "持つ・運ぶ", en: "carry" },
+        { jp: "読む", en: "read" },
+        { jp: "借りる", en: "borrow" },
+        { jp: "乗る", en: "ride" },
+        { jp: "濡れる", en: "get wet" },
+        { jp: "起きる", en: "wake up" },
+        { jp: "覚えている", en: "remember" },
+        { jp: "共有する", en: "share" },
+        { jp: "起こる", en: "happen" },
+        { jp: "見せる", en: "show" },
+        { jp: "朝に", en: "in the morning" },
+        { jp: "毎日", en: "every day" }
+      ];
+
+      let currentLevel = "beginner";
+      let currentIdx = 0;
+      let streak = 0;
+      let total = 0;
+      let jpTimer = null;
+
+      function getCurrentItem() {
+        const list = WORDS[currentLevel];
+        return list[currentIdx % list.length];
+      }
+
+      function renderQuestion() {
+        const item = getCurrentItem();
+        document.getElementById("target-word").textContent = item.word;
+        document.getElementById("answer-input").value = "";
+        document.getElementById("warn-msg").textContent = "";
+        document.getElementById("result-box").classList.remove("show");
+      }
+
+      function setLevel(level) {
+        currentLevel = level;
+        currentIdx = 0;
+        document.getElementById("btn-beginner").classList.toggle("active", level === "beginner");
+        document.getElementById("btn-intermediate").classList.toggle("active", level === "intermediate");
+        renderQuestion();
+      }
+
+      function showHint() {
+        const item = getCurrentItem();
+        document.getElementById("warn-msg").textContent = "ヒント: " + item.hint;
+      }
+
+      function insertWordToAnswer(word) {
+        const textarea = document.getElementById("answer-input");
+        const current = textarea.value;
+        const needsSpace = current.length > 0 && !current.endsWith(" ");
+        textarea.value = current + (needsSpace ? " " : "") + word + " ";
+        textarea.focus();
+      }
+
+      function addWordChip(enText, jpText, targetWord) {
+        const container = document.getElementById("jp-results");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "word-chip";
+
+        const isForbidden = enText.toLowerCase().includes(targetWord.toLowerCase());
+        if (isForbidden) {
+          btn.style.borderColor = "#f87171";
+          btn.style.color = "#fecaca";
+          btn.textContent = enText + " (" + jpText + " / ※お題と同じためNG)";
+        } else {
+          btn.textContent = enText + " (" + jpText + ")";
+          btn.addEventListener("click", function () {
+            insertWordToAnswer(enText);
+          });
+        }
+        container.appendChild(btn);
+      }
+
+      async function searchJpWord() {
+        const inputEl = document.getElementById("jp-search-input");
+        const container = document.getElementById("jp-results");
+        const query = inputEl.value.trim();
+        const targetWord = getCurrentItem().word;
+
+        if (!query) {
+          container.innerHTML = '<span style="font-size:0.8rem; color:#64748b;">※出てきた英単語ボタンをクリックすると上の回答欄に入ります</span>';
+          return;
+        }
+
+        const matches = JP_DICT.filter(function (item) {
+          return item.jp.indexOf(query) !== -1;
+        });
+
+        if (matches.length > 0) {
+          container.innerHTML = "";
+          matches.slice(0, 6).forEach(function (m) {
+            addWordChip(m.en, m.jp, targetWord);
+          });
+          return;
+        }
+
+        container.innerHTML = '<span style="font-size:0.85rem; color:#38bdf8;">英単語を検索中...</span>';
+        try {
+          const url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(query) + "&langpair=ja|en";
+          const res = await fetch(url);
+          const data = await res.json();
+          const translated = ((data && data.responseData && data.responseData.translatedText) || "")
+            .trim()
+            .replace(/[.!?]+$/, "");
+
+          container.innerHTML = "";
+          if (translated) {
+            addWordChip(translated, query, targetWord);
+          } else {
+            container.innerHTML = '<span style="font-size:0.85rem; color:#94a3b8;">候補が見つかりませんでした。</span>';
+          }
+        } catch (err) {
+          container.innerHTML = '<span style="font-size:0.85rem; color:#fca5a5;">通信に失敗しました。</span>';
+        }
+      }
+
+      function checkMistakes(input) {
+        const notes = [];
+        const tokens = input.toLowerCase().replace(/[^a-z']/g, " ").split(/\s+/).filter(Boolean);
+        const checkedWrong = new Set();
+
+        tokens.forEach(function (tok) {
+          if (SPELLING_FIXES[tok] && !checkedWrong.has(tok)) {
+            checkedWrong.add(tok);
+            notes.push({
+              label: "「" + tok + "」のスペル",
+              fix: SPELLING_FIXES[tok],
+              reason: "つづりの間違いがあります。"
+            });
+          }
+        });
+
+        if (/[.!?][A-Za-z]/.test(input)) {
+          notes.push({
+            label: "ピリオド後のスペース",
+            fix: "ピリオド（.）の後ろに半角スペースを1つ空ける",
+            reason: "文と文の間はスペースを入れると読みやすくなります（例: bitter. The color...）。"
+          });
+        }
+
+        if (/\ba\s+(apple|orange|egg|umbrella|idea|important|easy)\b/i.test(input)) {
+          notes.push({
+            label: "冠詞「a」",
+            fix: "an",
+            reason: "後ろの単語が母音の発音で始まる場合は「an」を使います。"
+          });
+        }
+
+        if (/^[a-z]/.test(input)) {
+          notes.push({
+            label: "文頭の1文字目",
+            fix: "大文字にする",
+            reason: "文の最初は通常、大文字で始めます。"
+          });
+        }
+
+        return notes;
+      }
+
+      function calculateScore(item, input, errorCount) {
+        const words = input.toLowerCase().replace(/[^a-z\s]/g, " ").trim().split(/\s+/).filter(Boolean);
+        const wordCount = words.length;
+
+        if (wordCount < 3) {
+          return Math.min(55, 30 + wordCount * 10);
+        }
+
+        let score = 60;
+        score += Math.min(15, (wordCount - 2) * 3);
+
+        const lowerInput = input.toLowerCase();
+        if (/^it\s+is\b/.test(lowerInput) || /^this\s+is\b/.test(lowerInput)) score += 5;
+        if (/\b(that|which|where|when|who)\b/.test(lowerInput)) score += 5;
+
+        const matched = (item.keywords || []).filter(function (kw) {
+          return words.indexOf(kw) !== -1;
+        });
+        score += Math.min(15, matched.length * 5);
+        score = Math.max(60, score - errorCount * 5);
+
+        return Math.min(100, score);
+      }
+
+      function judgeAnswer() {
+        const item = getCurrentItem();
+        const input = document.getElementById("answer-input").value.trim();
+        const warnEl = document.getElementById("warn-msg");
+        warnEl.textContent = "";
+
+        if (!input) {
+          warnEl.textContent = "英語で説明を入力してください。";
+          return;
+        }
+
+        if (input.toLowerCase().indexOf(item.word.toLowerCase()) !== -1) {
+          warnEl.textContent = "お題の単語「" + item.word + "」が含まれています。別の言葉で説明してみましょう。";
+          return;
+        }
+
+        const mistakes = checkMistakes(input);
+        const wordCount = input.split(/\s+/).length;
+        const passed = wordCount >= 3;
+        const score = calculateScore(item, input, mistakes.length);
+
+        if (passed) {
+          streak += 1;
+          total += 1;
+        } else {
+          streak = 0;
+        }
+
+        document.getElementById("streak").textContent = streak;
+        document.getElementById("total").textContent = total;
+
+        const badge = document.getElementById("score-badge");
+        badge.textContent = "スコア: " + score + "点";
+        badge.classList.toggle("low", !passed);
+
+        let comment = "（意味が伝わる形になっています）";
+        if (score >= 90) comment = "（とても分かりやすく自然な定義です！）";
+        else if (score >= 75) comment = "（しっかり伝わります！）";
+        else if (!passed) comment = "（もう少し詳しく書いてみましょう・3語以上が目安）";
+
+        document.getElementById("judge-status").textContent = (passed ? "OK " : "TRY AGAIN ") + comment;
+        document.getElementById("user-answer-display").textContent = input;
+
+        const corrBox = document.getElementById("correction-box");
+        const corrTitle = document.getElementById("correction-title");
+        const corrContent = document.getElementById("correction-content");
+
+        if (mistakes.length > 0) {
+          corrBox.className = "correction-box has-error";
+          corrTitle.textContent = "⚠️ 間違いの指摘・正しい表現";
+          const ul = document.createElement("ul");
+          ul.className = "correction-list";
+          mistakes.forEach(function (m) {
+            const li = document.createElement("li");
+            li.innerHTML =
+              "<strong>" + m.label + "</strong> → 正しくは <span class=\"correct-word\">" + m.fix + "</span>（" + m.reason + "）";
+            ul.appendChild(li);
+          });
+          corrContent.innerHTML = "";
+          corrContent.appendChild(ul);
+        } else {
+          corrBox.className = "correction-box no-error";
+          corrTitle.textContent = "✅ 単語・文法チェック";
+          corrContent.textContent = "スペルや句読点などの目立った間違いはありません！";
+        }
+
+        document.getElementById("natural-example").textContent = item.sample;
+        document.getElementById("tip-text").textContent = item.tip;
+        document.getElementById("result-box").classList.add("show");
+      }
+
+      function nextQuestion() {
+        currentIdx += 1;
+        renderQuestion();
+      }
+
+      document.getElementById("btn-beginner").addEventListener("click", function () {
+        setLevel("beginner");
+      });
+      document.getElementById("btn-intermediate").addEventListener("click", function () {
+        setLevel("intermediate");
+      });
+      document.getElementById("btn-judge").addEventListener("click", judgeAnswer);
+      document.getElementById("btn-hint").addEventListener("click", showHint);
+      document.getElementById("btn-next").addEventListener("click", nextQuestion);
+      document.getElementById("btn-jp-search").addEventListener("click", searchJpWord);
+
+      document.getElementById("jp-search-input").addEventListener("input", function () {
+        clearTimeout(jpTimer);
+        jpTimer = setTimeout(searchJpWord, 350);
+      });
+
+      document.getElementById("jp-search-input").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          searchJpWord();
+        }
+      });
+
+      renderQuestion();
+    })();
+  </script>
+</body>
+</html>
