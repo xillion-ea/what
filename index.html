@@ -214,14 +214,56 @@
       font-weight: bold;
       margin-top: 12px;
     }
+    .user-ans-text {
+      background: #1e293b;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-top: 4px;
+      color: #f8fafc;
+    }
+    /* 間違い指摘ボックス */
+    .correction-box {
+      margin-top: 8px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+    .correction-box.has-error {
+      background: rgba(127, 29, 29, 0.35);
+      border: 1px solid #f87171;
+      color: #fecaca;
+    }
+    .correction-box.no-error {
+      background: rgba(20, 83, 45, 0.35);
+      border: 1px solid #4ade80;
+      color: #bbf7d0;
+    }
+    .correction-title {
+      font-weight: 800;
+      margin-bottom: 6px;
+      font-size: 0.85rem;
+    }
+    .correction-list {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .correction-list li {
+      margin-bottom: 4px;
+    }
+    .correct-word {
+      color: #fde68a;
+      font-weight: bold;
+    }
     .natural {
       color: #fde68a;
       font-weight: bold;
       font-size: 1.05rem;
+      margin-top: 4px;
     }
     .tip {
       font-size: 0.92rem;
       color: #e2e8f0;
+      margin-top: 4px;
     }
   </style>
 </head>
@@ -272,10 +314,19 @@
           <div><strong>判定：</strong><span id="judge-status"></span></div>
           <div id="score-badge" class="score-badge">スコア: 0点</div>
         </div>
+
         <div class="label">あなたの回答</div>
-        <div id="user-answer-display"></div>
+        <div id="user-answer-display" class="user-ans-text"></div>
+
+        <!-- あなたの回答の直下に表示される間違い指摘 -->
+        <div id="correction-box" class="correction-box no-error">
+          <div id="correction-title" class="correction-title">✅ 単語・文法チェック</div>
+          <div id="correction-content"></div>
+        </div>
+
         <div class="label">より自然な表現の例</div>
         <div id="natural-example" class="natural"></div>
+
         <div class="label">ワンポイント</div>
         <div id="tip-text" class="tip"></div>
       </div>
@@ -344,6 +395,49 @@
           tip: "普段の習慣は「毎日〜すること」と言い換えると分かりやすくなります。"
         }
       ]
+    };
+
+    // よくあるスペルミス → 正しい単語
+    const SPELLING_FIXES = {
+      "colo": "color",
+      "colur": "color",
+      "balck": "black",
+      "blak": "black",
+      "beter": "bitter",
+      "bittter": "bitter",
+      "drnik": "drink",
+      "dirnk": "drink",
+      "mornig": "morning",
+      "morining": "morning",
+      "moring": "morning",
+      "usuallly": "usually",
+      "usualy": "usually",
+      "everday": "everyday / every day",
+      "umbella": "umbrella",
+      "umbrela": "umbrella",
+      "tran": "train",
+      "libary": "library",
+      "libray": "library",
+      "schedual": "schedule",
+      "scedule": "schedule",
+      "cultre": "culture",
+      "cultrue": "culture",
+      "memroy": "memory",
+      "memery": "memory",
+      "habbit": "habit",
+      "rember": "remember",
+      "remeber": "remember",
+      "beacuse": "because",
+      "becuase": "because",
+      "whne": "when",
+      "woudl": "would",
+      "shoudl": "should",
+      "peopel": "people",
+      "poeple": "people",
+      "freind": "friend",
+      "frend": "friend",
+      "watr": "water",
+      "wather": "water"
     };
 
     const JP_DICT = [
@@ -468,120 +562,4 @@
       const matches = JP_DICT.filter(item => item.jp.includes(query));
       if (matches.length > 0) {
         container.innerHTML = "";
-        matches.slice(0, 6).forEach(m => addWordChip(m.en, m.jp, targetWord));
-        return;
-      }
-
-      container.innerHTML = '<span style="font-size:0.85rem; color:#38bdf8;">英単語を検索中...</span>';
-      try {
-        const url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(query) + "&langpair=ja|en";
-        const res = await fetch(url);
-        const data = await res.json();
-        const translated = (data && data.responseData && data.responseData.translatedText || "").trim().replace(/[.!?]+$/, "");
-
-        container.innerHTML = "";
-        if (translated) {
-          addWordChip(translated, query, targetWord);
-        } else {
-          container.innerHTML = '<span style="font-size:0.85rem; color:#94a3b8;">候補が見つかりませんでした。</span>';
-        }
-      } catch (err) {
-        container.innerHTML = '<span style="font-size:0.85rem; color:#fca5a5;">通信に失敗しました。</span>';
-      }
-    }
-
-    function calculateScore(item, input) {
-      const words = input.toLowerCase().replace(/[^a-z\s]/g, " ").trim().split(/\s+/).filter(Boolean);
-      const wordCount = words.length;
-
-      if (wordCount < 3) {
-        return Math.min(55, 30 + wordCount * 10);
-      }
-
-      let score = 60;
-      score += Math.min(15, (wordCount - 2) * 3);
-
-      const lowerInput = input.toLowerCase();
-      if (/^it\s+is\b/.test(lowerInput) || /^this\s+is\b/.test(lowerInput)) score += 5;
-      if (/\b(that|which|where|when|who)\b/.test(lowerInput)) score += 5;
-
-      const matched = (item.keywords || []).filter(kw => words.includes(kw));
-      score += Math.min(15, matched.length * 5);
-
-      return Math.min(100, score);
-    }
-
-    function judgeAnswer() {
-      const item = getCurrentItem();
-      const input = document.getElementById("answer-input").value.trim();
-      const warnEl = document.getElementById("warn-msg");
-      warnEl.textContent = "";
-
-      if (!input) {
-        warnEl.textContent = "英語で説明を入力してください。";
-        return;
-      }
-
-      if (input.toLowerCase().includes(item.word.toLowerCase())) {
-        warnEl.textContent = `お題の単語「${item.word}」が含まれています。別の言葉で説明してみましょう。`;
-        return;
-      }
-
-      const wordCount = input.split(/\s+/).length;
-      const passed = wordCount >= 3;
-      const score = calculateScore(item, input);
-
-      if (passed) {
-        streak += 1;
-        total += 1;
-      } else {
-        streak = 0;
-      }
-
-      document.getElementById("streak").textContent = streak;
-      document.getElementById("total").textContent = total;
-
-      const badge = document.getElementById("score-badge");
-      badge.textContent = `スコア: ${score}点`;
-      badge.classList.toggle("low", !passed);
-
-      let comment = "（意味が伝わる形になっています）";
-      if (score >= 90) comment = "（とても分かりやすく自然な定義です！）";
-      else if (score >= 75) comment = "（しっかり伝わります！）";
-      else if (!passed) comment = "（もう少し詳しく書いてみましょう・3語以上が目安）";
-
-      document.getElementById("judge-status").textContent = passed ? `OK ${comment}` : `TRY AGAIN ${comment}`;
-      document.getElementById("user-answer-display").textContent = input;
-      document.getElementById("natural-example").textContent = item.sample;
-      document.getElementById("tip-text").textContent = item.tip;
-      document.getElementById("result-box").classList.add("show");
-    }
-
-    function nextQuestion() {
-      currentIdx += 1;
-      renderQuestion();
-    }
-
-    document.getElementById("btn-beginner").addEventListener("click", () => setLevel("beginner"));
-    document.getElementById("btn-intermediate").addEventListener("click", () => setLevel("intermediate"));
-    document.getElementById("btn-judge").addEventListener("click", judgeAnswer);
-    document.getElementById("btn-hint").addEventListener("click", showHint);
-    document.getElementById("btn-next").addEventListener("click", nextQuestion);
-    document.getElementById("btn-jp-search").addEventListener("click", searchJpWord);
-
-    document.getElementById("jp-search-input").addEventListener("input", () => {
-      clearTimeout(jpTimer);
-      jpTimer = setTimeout(searchJpWord, 350);
-    });
-
-    document.getElementById("jp-search-input").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        searchJpWord();
-      }
-    });
-
-    renderQuestion();
-  </script>
-</body>
-</html>
+        matches.slice(0, 6).forEach(m => add
