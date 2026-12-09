@@ -136,9 +136,6 @@
       font-weight: bold;
       color: #38bdf8;
       margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
     }
     .jp-input-row {
       display: flex;
@@ -157,20 +154,32 @@
       outline: 2px solid #38bdf8;
       border-color: transparent;
     }
+    .jp-search-btn {
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 0.9rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
     .jp-results {
       margin-top: 10px;
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
+      min-height: 32px;
     }
     .word-chip {
       background: #1e293b;
       border: 1px solid #38bdf8;
       color: #e0f2fe;
-      padding: 6px 11px;
+      padding: 6px 12px;
       border-radius: 999px;
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       cursor: pointer;
       transition: background 0.15s;
     }
@@ -181,12 +190,6 @@
     .word-chip span {
       color: #94a3b8;
       font-size: 0.78rem;
-      margin-left: 4px;
-    }
-    .ext-link {
-      font-size: 0.82rem;
-      color: #94a3b8;
-      text-decoration: underline;
       margin-left: 4px;
     }
     /* 判定結果ボックス */
@@ -257,12 +260,14 @@
             type="text"
             id="jp-search-input"
             class="jp-input"
-            placeholder="例：飲み物、道具、濡れる、計画、共有する..."
-            oninput="searchJpWord()"
+            placeholder="例：苦い、飲み物、道具、濡れる、計画..."
+            oninput="handleJpInput()"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchJpWord(true); }"
           />
+          <button type="button" class="jp-search-btn" onclick="searchJpWord(true)">英訳する</button>
         </div>
         <div id="jp-results" class="jp-results">
-          <span style="font-size:0.8rem; color:#64748b;">※出てきた英単語をクリックすると上の回答欄に挿入できます</span>
+          <span style="font-size:0.8rem; color:#64748b;">※出てきた英単語ボタンをクリックすると上の回答欄に入ります</span>
         </div>
       </div>
 
@@ -335,67 +340,71 @@
       ]
     };
 
-    // 日本語→英単語ヒント辞書（定義ゲームで頻出のカテゴリー・動詞・形容詞）
     const JP_DICT = [
-      // カテゴリー名詞
-      { jp: "飲み物", en: "drink", note: "飲料全般" },
-      { jp: "食べ物", en: "food", note: "食品・食事" },
-      { jp: "食事", en: "meal", note: "朝昼晩の食事" },
-      { jp: "道具", en: "tool", note: "手に持って使う道具" },
-      { jp: "機械", en: "machine", note: "装置・マシン" },
-      { jp: "乗り物", en: "vehicle", note: "車・電車・自転車など" },
-      { jp: "場所", en: "place", note: "施設・スポット" },
-      { jp: "建物", en: "building", note: "ビル・施設" },
-      { jp: "もの・こと", en: "something", note: "万能な言い換え" },
-      { jp: "計画", en: "plan", note: "予定・プラン" },
-      { jp: "予定", en: "plan", note: "スケジュール" },
-      { jp: "考え・アイデア", en: "idea", note: "思いつき・概念" },
-      { jp: "気持ち・感情", en: "feeling", note: "感覚・心情" },
-      { jp: "状況", en: "situation", note: "場面・状態" },
-      { jp: "行動", en: "action", note: "動き・行為" },
-      { jp: "方法・やり方", en: "way", note: "手段・方法" },
-      { jp: "暮らし方・生活様式", en: "way of life", note: "文化などの説明に" },
-      { jp: "伝統", en: "tradition", note: "昔からの習わし" },
-      { jp: "過去", en: "the past", note: "昔の出来事" },
-      { jp: "時間", en: "time", note: "時刻・期間" },
-      { jp: "人々", en: "people", note: "多くの人" },
-      { jp: "自然", en: "nature", note: "自然環境" },
-      // よく使う動詞
-      { jp: "使う", en: "use", note: "〜を利用する" },
-      { jp: "飲む", en: "drink / have", note: "コーヒー等を飲む" },
-      { jp: "食べる", en: "eat / have", note: "食事をとる" },
-      { jp: "持つ・運ぶ", en: "carry / hold", note: "持ち歩く・手に持つ" },
-      { jp: "読む", en: "read", note: "本などを読む" },
-      { jp: "借りる", en: "borrow", note: "無料で借りる" },
-      { jp: "乗る", en: "ride / take", note: "自転車や電車に乗る" },
-      { jp: "濡れる", en: "get wet", note: "雨などで濡れる" },
-      { jp: "雨が降る", en: "rain", note: "when it rains" },
-      { jp: "起きる・目覚める", en: "wake up", note: "朝起きる" },
-      { jp: "覚えている", en: "remember", note: "記憶している" },
-      { jp: "共有する", en: "share", note: "みんなで持つ" },
-      { jp: "起こる", en: "happen", note: "出来事が起きる" },
-      { jp: "見せる・示す", en: "show", note: "情報を示す" },
-      { jp: "作る", en: "make", note: "生み出す" },
-      { jp: "助ける", en: "help", note: "役に立つ" },
-      { jp: "考える", en: "think", note: "思う・思考する" },
-      // よく使う形容詞・表現
-      { jp: "熱い・温かい", en: "hot / warm", note: "温度が高い" },
-      { jp: "冷たい", en: "cold", note: "温度が低い" },
-      { jp: "暗い・黒い", en: "dark", note: "色が濃い" },
-      { jp: "静かな", en: "quiet", note: "音がしない" },
-      { jp: "長い", en: "long", note: "長さ・時間" },
-      { jp: "小さい", en: "small", note: "サイズが小さい" },
-      { jp: "大きい", en: "big / large", note: "サイズが大きい" },
-      { jp: "重要な・大切な", en: "important", note: "大事な" },
-      { jp: "毎日", en: "every day", note: "日常的に" },
-      { jp: "朝に", en: "in the morning", note: "午前中に" },
-      { jp: "〜せずに", en: "without", note: "without thinking 等" }
+      { jp: "飲み物", en: "drink", note: "飲料" },
+      { jp: "食べ物", en: "food", note: "食品" },
+      { jp: "食事", en: "meal", note: "食事" },
+      { jp: "道具", en: "tool", note: "道具" },
+      { jp: "機械", en: "machine", note: "マシン" },
+      { jp: "乗り物", en: "vehicle", note: "車・電車など" },
+      { jp: "場所", en: "place", note: "施設・場所" },
+      { jp: "建物", en: "building", note: "ビル・建物" },
+      { jp: "もの・こと", en: "something", note: "何か" },
+      { jp: "計画・予定", en: "plan", note: "プラン" },
+      { jp: "考え・アイデア", en: "idea", note: "アイデア" },
+      { jp: "気持ち・感情", en: "feeling", note: "感覚・気持ち" },
+      { jp: "状況", en: "situation", note: "状況・場面" },
+      { jp: "行動", en: "action", note: "行動" },
+      { jp: "方法", en: "way", note: "やり方" },
+      { jp: "伝統", en: "tradition", note: "伝統" },
+      { jp: "過去", en: "the past", note: "過去" },
+      { jp: "時間", en: "time", note: "時間" },
+      { jp: "人々", en: "people", note: "人々" },
+      { jp: "豆", en: "beans", note: "コーヒー豆など" },
+      { jp: "水", en: "water", note: "水" },
+      { jp: "牛乳・ミルク", en: "milk", note: "ミルク" },
+      { jp: "砂糖", en: "sugar", note: "砂糖" },
+      { jp: "雨", en: "rain", note: "雨" },
+      { jp: "本", en: "book", note: "本" },
+      { jp: "苦い", en: "bitter", note: "味が苦い" },
+      { jp: "甘い", en: "sweet", note: "味が甘い" },
+      { jp: "酸っぱい", en: "sour", note: "酸っぱい" },
+      { jp: "辛い", en: "spicy / hot", note: "辛い" },
+      { jp: "美味しい", en: "delicious / tasty", note: "美味しい" },
+      { jp: "熱い・温かい", en: "hot / warm", note: "温度" },
+      { jp: "冷たい", en: "cold", note: "冷たい" },
+      { jp: "黒い・暗い", en: "black / dark", note: "色・明るさ" },
+      { jp: "白い", en: "white", note: "色" },
+      { jp: "静かな", en: "quiet", note: "静か" },
+      { jp: "長い", en: "long", note: "長い" },
+      { jp: "小さい", en: "small", note: "小さい" },
+      { jp: "大きい", en: "big / large", note: "大きい" },
+      { jp: "重要な・大切な", en: "important", note: "重要" },
+      { jp: "使う", en: "use", note: "使う" },
+      { jp: "飲む", en: "drink / have", note: "飲む" },
+      { jp: "食べる", en: "eat / have", note: "食べる" },
+      { jp: "持つ・運ぶ", en: "carry / hold", note: "持つ" },
+      { jp: "読む", en: "read", note: "読む" },
+      { jp: "借りる", en: "borrow", note: "借りる" },
+      { jp: "乗る", en: "ride / take", note: "乗る" },
+      { jp: "濡れる", en: "get wet", note: "濡れる" },
+      { jp: "起きる・目覚める", en: "wake up", note: "目覚める" },
+      { jp: "覚えている", en: "remember", note: "記憶する" },
+      { jp: "共有する", en: "share", note: "シェアする" },
+      { jp: "起こる", en: "happen", note: "起こる" },
+      { jp: "見せる・示す", en: "show", note: "示す" },
+      { jp: "作る", en: "make", note: "作る" },
+      { jp: "助ける", en: "help", note: "助ける" },
+      { jp: "考える", en: "think", note: "思う" },
+      { jp: "朝に", en: "in the morning", note: "朝" },
+      { jp: "毎日", en: "every day", note: "毎日" }
     ];
 
     let currentLevel = "beginner";
     let currentIdx = 0;
     let streak = 0;
     let total = 0;
+    let debounceTimer = null;
 
     function getCurrentItem() {
       const list = WORDS[currentLevel];
@@ -423,48 +432,68 @@
       document.getElementById("warn-msg").textContent = "ヒント: " + item.hint;
     }
 
-    // 日本語→英単語検索＆クリック挿入
-    function searchJpWord() {
+    function handleJpInput() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        searchJpWord(false);
+      }, 400);
+    }
+
+    async function searchJpWord(immediate) {
       const query = document.getElementById("jp-search-input").value.trim();
       const container = document.getElementById("jp-results");
       const currentTarget = getCurrentItem().word.toLowerCase();
 
       if (!query) {
-        container.innerHTML = '<span style="font-size:0.8rem; color:#64748b;">※出てきた英単語をクリックすると上の回答欄に挿入できます</span>';
+        container.innerHTML = '<span style="font-size:0.8rem; color:#64748b;">※出てきた英単語ボタンをクリックすると上の回答欄に入ります</span>';
         return;
       }
 
+      // 1. まず内蔵辞書から検索
       const matches = JP_DICT.filter(entry =>
         entry.jp.includes(query) || entry.note.includes(query)
       );
 
-      if (matches.length === 0) {
-        const googleTranslateUrl = `https://translate.google.co.jp/?sl=ja&tl=en&text=${encodeURIComponent(query)}&op=translate`;
-        container.innerHTML = `
-          <span style="font-size:0.85rem; color:#94a3b8;">内蔵辞書にありませんでした：</span>
-          <a href="${googleTranslateUrl}" target="_blank" rel="noopener noreferrer" class="ext-link">
-            「${escapeHtml(query)}」をGoogle翻訳で調べる ↗
-          </a>
-        `;
+      if (matches.length > 0) {
+        container.innerHTML = "";
+        matches.slice(0, 6).forEach(item => {
+          container.appendChild(createWordChip(item.en, item.jp, currentTarget));
+        });
         return;
       }
 
-      container.innerHTML = "";
-      matches.slice(0, 6).forEach(item => {
-        const isForbidden = item.en.toLowerCase().includes(currentTarget);
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "word-chip";
-        if (isForbidden) {
-          btn.style.borderColor = "#f87171";
-          btn.style.color = "#fecaca";
-          btn.innerHTML = `${escapeHtml(item.en)} <span>(※お題と同じためNG)</span>`;
+      // 2. 内蔵辞書にない場合は無料翻訳APIで自動英訳してその場に表示
+      container.innerHTML = '<span style="font-size:0.85rem; color:#38bdf8;">英単語を検索中...</span>';
+      try {
+        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(query)}&langpair=ja|en`);
+        const data = await res.json();
+        const translated = (data?.responseData?.translatedText || "").trim().replace(/[.!?]+$/, "");
+
+        if (translated) {
+          container.innerHTML = "";
+          container.appendChild(createWordChip(translated, query, currentTarget));
         } else {
-          btn.innerHTML = `${escapeHtml(item.en)} <span>(${escapeHtml(item.jp)})</span>`;
-          btn.onclick = () => insertWordToAnswer(item.en.split(" / ")[0]);
+          container.innerHTML = '<span style="font-size:0.85rem; color:#94a3b8;">候補が見つかりませんでした。別の言い方で試してみてください。</span>';
         }
-        container.appendChild(btn);
-      });
+      } catch (e) {
+        container.innerHTML = '<span style="font-size:0.85rem; color:#fca5a5;">通信エラーで取得できませんでした。</span>';
+      }
+    }
+
+    function createWordChip(enText, jpLabel, currentTarget) {
+      const isForbidden = enText.toLowerCase().includes(currentTarget);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "word-chip";
+      if (isForbidden) {
+        btn.style.borderColor = "#f87171";
+        btn.style.color = "#fecaca";
+        btn.innerHTML = `${escapeHtml(enText)} <span>(※お題と同じためNG)</span>`;
+      } else {
+        btn.innerHTML = `${escapeHtml(enText)} <span>(${escapeHtml(jpLabel)})</span>`;
+        btn.onclick = () => insertWordToAnswer(enText.split(" / ")[0]);
+      }
+      return btn;
     }
 
     function insertWordToAnswer(word) {
