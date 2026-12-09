@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simple Taboo - 英語で定義ゲーム</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #1e293b;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: #fbbf24;
+    }
+    .stats {
+      font-size: 0.9rem;
+      color: #cbd5e1;
+    }
+    .levels {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .level-btn {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .level-btn.active {
+      background: #f59e0b;
+      color: #0f172a;
+      border-color: #f59e0b;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .question-word {
+      font-size: 2rem;
+      font-weight: 800;
+      color: #ffffff;
+      margin: 8px 0;
+    }
+    .rule {
+      font-size: 0.85rem;
+      color: #fca5a5;
+      background: rgba(127, 29, 29, 0.35);
+      padding: 8px 12px;
+      border-radius: 8px;
+      display: inline-block;
+    }
+    textarea {
+      width: 100%;
+      min-height: 96px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 1rem;
+      resize: vertical;
+      margin-bottom: 12px;
+    }
+    textarea:focus {
+      outline: 2px solid #f59e0b;
+      border-color: transparent;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button.primary {
+      background: #f59e0b;
+      color: #0f172a;
+      border: none;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #334155;
+      color: #f8fafc;
+      border: none;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .result-box {
+      display: none;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+    .result-box.show {
+      display: block;
+    }
+    .label {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+    .natural {
+      color: #fde68a;
+      font-weight: bold;
+      font-size: 1.05rem;
+    }
+    .warn {
+      color: #fca5a5;
+      font-weight: bold;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Simple Taboo</h1>
+      <div class="stats">
+        連続: <strong id="streak">0</strong> ｜ クリア: <strong id="total">0</strong>
+      </div>
+    </header>
+
+    <div class="levels">
+      <button id="btn-beginner" class="level-btn active" onclick="setLevel('beginner')">初級（中学単語）</button>
+      <button id="btn-intermediate" class="level-btn" onclick="setLevel('intermediate')">中級（高校単語）</button>
+    </div>
+
+    <div class="card">
+      <div>お題</div>
+      <div class="question-word">What is <span id="target-word">coffee</span>?</div>
+      <div class="rule">※お題の単語そのものを使わずに、英語で説明してください。</div>
+    </div>
+
+    <div class="card">
+      <label for="answer-input" style="display:block; margin-bottom:8px; font-weight:bold;">あなたの英語での説明</label>
+      <textarea id="answer-input" placeholder="例: It is a hot drink that I often have in the morning."></textarea>
+      <div class="actions">
+        <button class="primary" onclick="judgeAnswer()">判定する</button>
+        <button class="secondary" onclick="showHint()">ヒントを見る</button>
+        <button class="secondary" onclick="nextQuestion()">次の問題へ</button>
+      </div>
+      <div id="warn-msg" class="warn"></div>
+
+      <div id="result-box" class="result-box">
+        <div><strong>判定：</strong><span id="judge-status"></span></div>
+        <div class="label">あなたの回答</div>
+        <div id="user-answer-display"></div>
+        <div class="label">より自然な表現の例</div>
+        <div id="natural-example" class="natural"></div>
+        <div class="label">ワンポイント</div>
+        <div id="tip-text"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WORDS = {
+      beginner: [
+        {
+          word: "coffee",
+          hint: "It is a hot drink that ...",
+          sample: "It is a hot drink that I often have in the morning.",
+          tip: "「It is a [飲み物・食べ物・道具] that 〜」の形にすると、英語らしい定義になります。"
+        },
+        {
+          word: "umbrella",
+          hint: "It is a tool that I use when ...",
+          sample: "It is a tool that I use when it rains.",
+          tip: "「雨の日に使う道具」のように、用途を入れると伝わりやすくなります。"
+        },
+        {
+          word: "train",
+          hint: "It is a vehicle that ...",
+          sample: "It is a long vehicle that carries many people.",
+          tip: "乗り物は vehicle や thing と言い換えることができます。"
+        },
+        {
+          word: "library",
+          hint: "It is a place where I can ...",
+          sample: "It is a quiet place where I can read books.",
+          tip: "場所を説明するときは「It is a place where 〜」が便利です。"
+        }
+      ],
+      intermediate: [
+        {
+          word: "schedule",
+          hint: "It is a plan that shows ...",
+          sample: "It is a plan that shows when things happen.",
+          tip: "目に見えない言葉は plan や idea、situation などの抽象名詞で受けると説明しやすくなります。"
+        },
+        {
+          word: "culture",
+          hint: "It is the way of life that ...",
+          sample: "It is the way of life and traditions that people share.",
+          tip: "「人々や国が共有する暮らし方や伝統」と言い換えると自然です。"
+        },
+        {
+          word: "memory",
+          hint: "It is something from the past that ...",
+          sample: "It is something from the past that I remember.",
+          tip: "「過去の出来事で覚えているもの」とシンプルに表現できます。"
+        },
+        {
+          word: "habit",
+          hint: "It is something that I do ...",
+          sample: "It is something that I do every day without thinking.",
+          tip: "普段の習慣は「毎日〜すること」と言い換えると分かりやすくなります。"
+        }
+      ]
+    };
+
+    let currentLevel = "beginner";
+    let currentIdx = 0;
+    let streak = 0;
+    let total = 0;
+
+    function getCurrentItem() {
+      const list = WORDS[currentLevel];
+      return list[currentIdx % list.length];
+    }
+
+    function renderQuestion() {
+      const item = getCurrentItem();
+      document.getElementById("target-word").textContent = item.word;
+      document.getElementById("answer-input").value = "";
+      document.getElementById("warn-msg").textContent = "";
+      document.getElementById("result-box").classList.remove("show");
+    }
+
+    function setLevel(level) {
+      currentLevel = level;
+      currentIdx = 0;
+      document.getElementById("btn-beginner").classList.toggle("active", level === "beginner");
+      document.getElementById("btn-intermediate").classList.toggle("active", level === "intermediate");
+      renderQuestion();
+    }
+
+    function showHint() {
+      const item = getCurrentItem();
+      document.getElementById("warn-msg").textContent = "ヒント: " + item.hint;
+    }
+
+    function judgeAnswer() {
+      const item = getCurrentItem();
+      const input = document.getElementById("answer-input").value.trim();
+      const warnEl = document.getElementById("warn-msg");
+      warnEl.textContent = "";
+
+      if (!input) {
+        warnEl.textContent = "英語で説明を入力してください。";
+        return;
+      }
+
+      const lowerInput = input.toLowerCase();
+      const lowerWord = item.word.toLowerCase();
+      if (lowerInput.includes(lowerWord)) {
+        warnEl.textContent = `お題の単語「${item.word}」が含まれています。別の言葉で説明してみましょう。`;
+        return;
+      }
+
+      const wordCount = input.split(/\s+/).length;
+      const passed = wordCount >= 3;
+
+      if (passed) {
+        streak += 1;
+        total += 1;
+      } else {
+        streak = 0;
+      }
+
+      document.getElementById("streak").textContent = streak;
+      document.getElementById("total").textContent = total;
+
+      document.getElementById("judge-status").textContent = passed ? "OK（意味が伝わる形になっています）" : "もう少し詳しく書いてみましょう（3語以上が目安）";
+      document.getElementById("user-answer-display").textContent = input;
+      document.getElementById("natural-example").textContent = item.sample;
+      document.getElementById("tip-text").textContent = item.tip;
+      document.getElementById("result-box").classList.add("show");
+    }
+
+    function nextQuestion() {
+      currentIdx += 1;
+      renderQuestion();
+    }
+
+    renderQuestion();
+  </script>
+</body>
+</html>
