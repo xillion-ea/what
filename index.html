@@ -204,11 +204,32 @@
     .result-box.show {
       display: block;
     }
+    .judge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .score-badge {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+      font-weight: 900;
+      padding: 6px 14px;
+      border-radius: 10px;
+      font-size: 1.05rem;
+    }
+    .score-badge.low {
+      background: #334155;
+      color: #f8fafc;
+    }
     .label {
       font-size: 0.8rem;
       color: #94a3b8;
       font-weight: bold;
-      margin-top: 10px;
+      margin-top: 12px;
     }
     .natural {
       color: #fde68a;
@@ -254,309 +275,4 @@
 
       <!-- 日本語→英単語ヒント欄 -->
       <div class="jp-helper">
-        <div class="jp-helper-title">💡 英単語ヒント（日本語で入力すると英単語が出ます）</div>
-        <div class="jp-input-row">
-          <input
-            type="text"
-            id="jp-search-input"
-            class="jp-input"
-            placeholder="例：苦い、飲み物、道具、濡れる、計画..."
-            oninput="handleJpInput()"
-            onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchJpWord(true); }"
-          />
-          <button type="button" class="jp-search-btn" onclick="searchJpWord(true)">英訳する</button>
-        </div>
-        <div id="jp-results" class="jp-results">
-          <span style="font-size:0.8rem; color:#64748b;">※出てきた英単語ボタンをクリックすると上の回答欄に入ります</span>
-        </div>
-      </div>
-
-      <!-- 判定結果 -->
-      <div id="result-box" class="result-box">
-        <div><strong>判定：</strong><span id="judge-status"></span></div>
-        <div class="label">あなたの回答</div>
-        <div id="user-answer-display"></div>
-        <div class="label">より自然な表現の例</div>
-        <div id="natural-example" class="natural"></div>
-        <div class="label">ワンポイント</div>
-        <div id="tip-text" class="tip"></div>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const WORDS = {
-      beginner: [
-        {
-          word: "coffee",
-          hint: "It is a hot drink that ...",
-          sample: "It is a hot drink that I often have in the morning.",
-          tip: "「It is a [飲み物・食べ物・道具] that 〜」の形にすると、英語らしい定義になります。"
-        },
-        {
-          word: "umbrella",
-          hint: "It is a tool that I use when ...",
-          sample: "It is a tool that I use when it rains.",
-          tip: "「雨の日に使う道具」のように、用途を入れると伝わりやすくなります。"
-        },
-        {
-          word: "train",
-          hint: "It is a vehicle that ...",
-          sample: "It is a long vehicle that carries many people.",
-          tip: "乗り物は vehicle や thing と言い換えることができます。"
-        },
-        {
-          word: "library",
-          hint: "It is a place where I can ...",
-          sample: "It is a quiet place where I can read books.",
-          tip: "場所を説明するときは「It is a place where 〜」が便利です。"
-        }
-      ],
-      intermediate: [
-        {
-          word: "schedule",
-          hint: "It is a plan that shows ...",
-          sample: "It is a plan that shows when things happen.",
-          tip: "目に見えない言葉は plan や idea、situation などの抽象名詞で受けると説明しやすくなります。"
-        },
-        {
-          word: "culture",
-          hint: "It is the way of life that ...",
-          sample: "It is the way of life and traditions that people share.",
-          tip: "「人々や国が共有する暮らし方や伝統」と言い換えると自然です。"
-        },
-        {
-          word: "memory",
-          hint: "It is something from the past that ...",
-          sample: "It is something from the past that I remember.",
-          tip: "「過去の出来事で覚えているもの」とシンプルに表現できます。"
-        },
-        {
-          word: "habit",
-          hint: "It is something that I do ...",
-          sample: "It is something that I do every day without thinking.",
-          tip: "普段の習慣は「毎日〜すること」と言い換えると分かりやすくなります。"
-        }
-      ]
-    };
-
-    const JP_DICT = [
-      { jp: "飲み物", en: "drink", note: "飲料" },
-      { jp: "食べ物", en: "food", note: "食品" },
-      { jp: "食事", en: "meal", note: "食事" },
-      { jp: "道具", en: "tool", note: "道具" },
-      { jp: "機械", en: "machine", note: "マシン" },
-      { jp: "乗り物", en: "vehicle", note: "車・電車など" },
-      { jp: "場所", en: "place", note: "施設・場所" },
-      { jp: "建物", en: "building", note: "ビル・建物" },
-      { jp: "もの・こと", en: "something", note: "何か" },
-      { jp: "計画・予定", en: "plan", note: "プラン" },
-      { jp: "考え・アイデア", en: "idea", note: "アイデア" },
-      { jp: "気持ち・感情", en: "feeling", note: "感覚・気持ち" },
-      { jp: "状況", en: "situation", note: "状況・場面" },
-      { jp: "行動", en: "action", note: "行動" },
-      { jp: "方法", en: "way", note: "やり方" },
-      { jp: "伝統", en: "tradition", note: "伝統" },
-      { jp: "過去", en: "the past", note: "過去" },
-      { jp: "時間", en: "time", note: "時間" },
-      { jp: "人々", en: "people", note: "人々" },
-      { jp: "豆", en: "beans", note: "コーヒー豆など" },
-      { jp: "水", en: "water", note: "水" },
-      { jp: "牛乳・ミルク", en: "milk", note: "ミルク" },
-      { jp: "砂糖", en: "sugar", note: "砂糖" },
-      { jp: "雨", en: "rain", note: "雨" },
-      { jp: "本", en: "book", note: "本" },
-      { jp: "苦い", en: "bitter", note: "味が苦い" },
-      { jp: "甘い", en: "sweet", note: "味が甘い" },
-      { jp: "酸っぱい", en: "sour", note: "酸っぱい" },
-      { jp: "辛い", en: "spicy / hot", note: "辛い" },
-      { jp: "美味しい", en: "delicious / tasty", note: "美味しい" },
-      { jp: "熱い・温かい", en: "hot / warm", note: "温度" },
-      { jp: "冷たい", en: "cold", note: "冷たい" },
-      { jp: "黒い・暗い", en: "black / dark", note: "色・明るさ" },
-      { jp: "白い", en: "white", note: "色" },
-      { jp: "静かな", en: "quiet", note: "静か" },
-      { jp: "長い", en: "long", note: "長い" },
-      { jp: "小さい", en: "small", note: "小さい" },
-      { jp: "大きい", en: "big / large", note: "大きい" },
-      { jp: "重要な・大切な", en: "important", note: "重要" },
-      { jp: "使う", en: "use", note: "使う" },
-      { jp: "飲む", en: "drink / have", note: "飲む" },
-      { jp: "食べる", en: "eat / have", note: "食べる" },
-      { jp: "持つ・運ぶ", en: "carry / hold", note: "持つ" },
-      { jp: "読む", en: "read", note: "読む" },
-      { jp: "借りる", en: "borrow", note: "借りる" },
-      { jp: "乗る", en: "ride / take", note: "乗る" },
-      { jp: "濡れる", en: "get wet", note: "濡れる" },
-      { jp: "起きる・目覚める", en: "wake up", note: "目覚める" },
-      { jp: "覚えている", en: "remember", note: "記憶する" },
-      { jp: "共有する", en: "share", note: "シェアする" },
-      { jp: "起こる", en: "happen", note: "起こる" },
-      { jp: "見せる・示す", en: "show", note: "示す" },
-      { jp: "作る", en: "make", note: "作る" },
-      { jp: "助ける", en: "help", note: "助ける" },
-      { jp: "考える", en: "think", note: "思う" },
-      { jp: "朝に", en: "in the morning", note: "朝" },
-      { jp: "毎日", en: "every day", note: "毎日" }
-    ];
-
-    let currentLevel = "beginner";
-    let currentIdx = 0;
-    let streak = 0;
-    let total = 0;
-    let debounceTimer = null;
-
-    function getCurrentItem() {
-      const list = WORDS[currentLevel];
-      return list[currentIdx % list.length];
-    }
-
-    function renderQuestion() {
-      const item = getCurrentItem();
-      document.getElementById("target-word").textContent = item.word;
-      document.getElementById("answer-input").value = "";
-      document.getElementById("warn-msg").textContent = "";
-      document.getElementById("result-box").classList.remove("show");
-    }
-
-    function setLevel(level) {
-      currentLevel = level;
-      currentIdx = 0;
-      document.getElementById("btn-beginner").classList.toggle("active", level === "beginner");
-      document.getElementById("btn-intermediate").classList.toggle("active", level === "intermediate");
-      renderQuestion();
-    }
-
-    function showHint() {
-      const item = getCurrentItem();
-      document.getElementById("warn-msg").textContent = "ヒント: " + item.hint;
-    }
-
-    function handleJpInput() {
-      clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => {
-        searchJpWord(false);
-      }, 400);
-    }
-
-    async function searchJpWord(immediate) {
-      const query = document.getElementById("jp-search-input").value.trim();
-      const container = document.getElementById("jp-results");
-      const currentTarget = getCurrentItem().word.toLowerCase();
-
-      if (!query) {
-        container.innerHTML = '<span style="font-size:0.8rem; color:#64748b;">※出てきた英単語ボタンをクリックすると上の回答欄に入ります</span>';
-        return;
-      }
-
-      // 1. まず内蔵辞書から検索
-      const matches = JP_DICT.filter(entry =>
-        entry.jp.includes(query) || entry.note.includes(query)
-      );
-
-      if (matches.length > 0) {
-        container.innerHTML = "";
-        matches.slice(0, 6).forEach(item => {
-          container.appendChild(createWordChip(item.en, item.jp, currentTarget));
-        });
-        return;
-      }
-
-      // 2. 内蔵辞書にない場合は無料翻訳APIで自動英訳してその場に表示
-      container.innerHTML = '<span style="font-size:0.85rem; color:#38bdf8;">英単語を検索中...</span>';
-      try {
-        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(query)}&langpair=ja|en`);
-        const data = await res.json();
-        const translated = (data?.responseData?.translatedText || "").trim().replace(/[.!?]+$/, "");
-
-        if (translated) {
-          container.innerHTML = "";
-          container.appendChild(createWordChip(translated, query, currentTarget));
-        } else {
-          container.innerHTML = '<span style="font-size:0.85rem; color:#94a3b8;">候補が見つかりませんでした。別の言い方で試してみてください。</span>';
-        }
-      } catch (e) {
-        container.innerHTML = '<span style="font-size:0.85rem; color:#fca5a5;">通信エラーで取得できませんでした。</span>';
-      }
-    }
-
-    function createWordChip(enText, jpLabel, currentTarget) {
-      const isForbidden = enText.toLowerCase().includes(currentTarget);
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "word-chip";
-      if (isForbidden) {
-        btn.style.borderColor = "#f87171";
-        btn.style.color = "#fecaca";
-        btn.innerHTML = `${escapeHtml(enText)} <span>(※お題と同じためNG)</span>`;
-      } else {
-        btn.innerHTML = `${escapeHtml(enText)} <span>(${escapeHtml(jpLabel)})</span>`;
-        btn.onclick = () => insertWordToAnswer(enText.split(" / ")[0]);
-      }
-      return btn;
-    }
-
-    function insertWordToAnswer(word) {
-      const textarea = document.getElementById("answer-input");
-      const current = textarea.value;
-      const needsSpace = current.length > 0 && !current.endsWith(" ");
-      textarea.value = current + (needsSpace ? " " : "") + word + " ";
-      textarea.focus();
-    }
-
-    function judgeAnswer() {
-      const item = getCurrentItem();
-      const input = document.getElementById("answer-input").value.trim();
-      const warnEl = document.getElementById("warn-msg");
-      warnEl.textContent = "";
-
-      if (!input) {
-        warnEl.textContent = "英語で説明を入力してください。";
-        return;
-      }
-
-      const lowerInput = input.toLowerCase();
-      const lowerWord = item.word.toLowerCase();
-      if (lowerInput.includes(lowerWord)) {
-        warnEl.textContent = `お題の単語「${item.word}」が含まれています。別の言葉で説明してみましょう。`;
-        return;
-      }
-
-      const wordCount = input.split(/\s+/).length;
-      const passed = wordCount >= 3;
-
-      if (passed) {
-        streak += 1;
-        total += 1;
-      } else {
-        streak = 0;
-      }
-
-      document.getElementById("streak").textContent = streak;
-      document.getElementById("total").textContent = total;
-
-      document.getElementById("judge-status").textContent = passed ? "OK（意味が伝わる形になっています）" : "もう少し詳しく書いてみましょう（3語以上が目安）";
-      document.getElementById("user-answer-display").textContent = input;
-      document.getElementById("natural-example").textContent = item.sample;
-      document.getElementById("tip-text").textContent = item.tip;
-      document.getElementById("result-box").classList.add("show");
-    }
-
-    function nextQuestion() {
-      currentIdx += 1;
-      renderQuestion();
-    }
-
-    function escapeHtml(str) {
-      return str
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-    }
-
-    renderQuestion();
-  </script>
-</body>
-</html>
+        <div class="jp-helper-title">💡 英単語ヒント
